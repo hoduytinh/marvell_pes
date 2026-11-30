@@ -44,9 +44,14 @@ function amSeasonHtml(sid){
   else {
     groups = allGroups.filter(function(g){ return byRound[g].some(function(m){ return !m.res; }); });
     if(amNextOnly) groups = groups.slice(0, 1);
+    else {
+      // Rounds already started (≥1 score) but not finished; none → the next round to play.
+      var live = groups.filter(function(g){ return byRound[g].some(function(m){ return m.res; }); });
+      groups = live.length ? live : groups.slice(0, 1);
+    }
   }
   var rbar = '<div class="am-rbar"><label>' + crL('Vòng', 'Round') + ' <select class="am-rsel" data-am-rsel="' + escapeHtml(sid) + '">' +
-    '<option value=""' + (sel ? '' : ' selected') + '>' + escapeHtml(amNextOnly ? crL('Vòng hiện tại (tự động)', 'Current round (auto)') : crL('Các vòng còn trận chờ', 'Rounds with pending matches')) + '</option>' +
+    '<option value=""' + (sel ? '' : ' selected') + '>' + escapeHtml(amNextOnly ? crL('Vòng hiện tại (tự động)', 'Current round (auto)') : crL('Các vòng đang đá dở', 'Rounds in progress')) + '</option>' +
     '<option value="*"' + (sel === '*' ? ' selected' : '') + '>' + escapeHtml(crL('Tất cả các vòng', 'All rounds')) + '</option>' +
     allGroups.map(function(g){
       var n = byRound[g].length, d = byRound[g].filter(function(m){ return m.res; }).length;
