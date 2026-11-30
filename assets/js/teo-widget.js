@@ -1291,7 +1291,7 @@
         (msg.head ? '<div class="tb-head">🎙️ ' + escapeText(msg.head) + '</div>' : '') +
         (msg.html ? '<div class="no-i18n">' + msg.html + '</div>' : '<div>' + (msg.lines || []).map(escapeText).join('<br>') + '</div>');
       bubble.classList.add('show');
-      bubbleTimer = setTimeout(function() { hideBubble(); setTimeout(showNextBubble, 600); }, 11000);
+      bubbleTimer = setTimeout(function() { hideBubble(); setTimeout(showNextBubble, 600); }, 20000);
     }
 
     function queueBubble(msg) {
@@ -1343,7 +1343,7 @@
     }
 
     setInterval(commentTick, 6000);
-    setTimeout(function() { randomNews(); setInterval(randomNews, 6 * 60 * 1000); }, 90 * 1000);
+    setTimeout(function() { randomNews(); setInterval(randomNews, 2 * 60 * 1000); }, 30 * 1000);
 
     renderAdminState();
     applyFunctionUI();

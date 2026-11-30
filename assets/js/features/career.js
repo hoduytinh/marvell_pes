@@ -1325,6 +1325,7 @@ function renderStatsPage(){
     var names = careerEloTable(cd, only).map(function(t){ return t.name; });
     if(!statsH2H[0] || names.indexOf(statsH2H[0]) === -1) statsH2H[0] = names[0] || null;
     if(!statsH2H[1] || names.indexOf(statsH2H[1]) === -1 || statsH2H[1] === statsH2H[0]) statsH2H[1] = names.filter(function(n){ return n !== statsH2H[0]; })[0] || null;
+    names = names.slice().sort(function(x, y){ return x.localeCompare(y, 'vi', { sensitivity: 'base' }); });
     var opts = function(sel){ return names.map(function(n){ return '<option value="' + escapeHtml(n) + '"' + (n === sel ? ' selected' : '') + '>' + escapeHtml(n) + '</option>'; }).join(''); };
     body = '<div class="sp-h2h-pick"><select id="spH2HA" class="no-i18n">' + opts(statsH2H[0]) + '</select>' +
       '<button type="button" class="ghost" id="spH2HSwap" title="' + escapeHtml(crL('Đổi bên', 'Swap')) + '">⇄</button>' +
