@@ -148,13 +148,14 @@ function rsPanelHtml(){
   (typeof amSeasonIds === 'function' ? amSeasonIds() : []).forEach(function(sid){
     var s = state.seasons[sid], subs = RS_SUBS[rsFbKey(sid)];
     if(!subs) return;
-    var ms;
+    var ms, started = {};
     try { ms = collectSeasonMatches(s); } catch(e){ return; }
+    ms.forEach(function(m){ if(m.rest == null && m.res) started[m.round] = 1; });
     ms.forEach(function(m){
       var sub = m.res ? null : rsPending(sid, m.key);
       if(!sub || (pl && sub.by !== me)) return;
       var t = rsTeams(s, m);
-      items.push({ ts: +sub.ts || 0, html: '<div class="rs-item">' +
+      items.push({ ts: +sub.ts || 0, live: !!started[m.round], html: '<div class="rs-item">' +
         '<span class="rs-where"><b class="no-i18n">' + escapeHtml(s.name || sid) + '</b> · ' + escapeHtml(String(m.stage)) + '</span>' +
         '<span class="rs-match"><span class="no-i18n">' + escapeHtml(t[0]) + '</span> <b class="no-i18n">' + sub.hg + '-' + sub.ag + '</b> <span class="no-i18n">' + escapeHtml(t[1]) + '</span></span>' +
         '<span class="rs-by muted no-i18n">' + escapeHtml(String(sub.by || '?')) + (sub.ts ? ' · ' + rsWhen(sub.ts) : '') + '</span>' +
@@ -168,8 +169,15 @@ function rsPanelHtml(){
   if(pl) html += '<div class="rs-help muted">' + rsL('Bấm <b>📨 Gửi</b> ở trận chưa có kết quả. Mỗi trận chỉ gửi được 1 lần và không sửa được; kết quả chỉ được lưu khi admin/mod duyệt.',
     'Press <b>📨 Send</b> on a match without a result. Each match can be submitted once and cannot be edited; it is saved only after an admin/mod approves it.') + '</div>';
   if(note) html += '<div class="rs-note">' + note + '</div>';
+  // Rounds already started (≥1 score) first, then rounds not played yet.
+  var part = function(live, label){
+    var list = items.filter(function(i){ return i.live === live; });
+    return '<div class="rs-sub' + (live ? ' rs-live' : ' rs-later') + '"><div class="rs-subhead">' + label + ' <span class="rs-count">' + list.length + '</span></div>' +
+      (list.length ? '<div class="rs-items">' + list.map(function(i){ return i.html; }).join('') + '</div>' : '<div class="muted rs-empty">' + rsL('Không có.', 'None.') + '</div>') + '</div>';
+  };
   if(items.length || !pl) html += '<div class="rs-head">' + head + ' <span class="rs-count">' + items.length + '</span></div>' +
-    (items.length ? '<div class="rs-items">' + items.map(function(i){ return i.html; }).join('') + '</div>' : '<div class="muted rs-empty">' + rsL('Không có kết quả nào chờ duyệt.', 'Nothing to approve.') + '</div>');
+    (items.length ? part(true, '⏳ ' + rsL('Vòng đang đá dở', 'Rounds in progress')) + part(false, '⚪ ' + rsL('Vòng chưa diễn ra', 'Rounds not started'))
+      : '<div class="muted rs-empty">' + rsL('Không có kết quả nào chờ duyệt.', 'Nothing to approve.') + '</div>');
   return html + '</div>';
 }
 
