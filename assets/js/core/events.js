@@ -1311,6 +1311,13 @@
           return;
         }
         
+        var vi = localStorage.getItem('pesLang') === 'vi';
+        var rLabel = selectedRounds.slice().sort(function(a,b){ return a - b; }).map(function(r){ return r + 1; }).join(', ');
+        var rMsg = vi ? 'Xoá toàn bộ tỉ số của vòng ' + rLabel + ' trong "' + s.name + '"?' : 'Clear all scores of round ' + rLabel + ' in "' + s.name + '"?';
+        if(s.mode === 'chess-swiss') rMsg += vi ? '\n\n⚠️ Các vòng sau vòng đó cũng sẽ bị xoá (cặp đấu sẽ được bốc lại).' : '\n\n⚠️ Every later round will be removed too (pairings will be redrawn).';
+        rMsg += vi ? '\n\nKhông thể hoàn tác.' : '\n\nThis cannot be undone.';
+        if(!confirm(rMsg)) return;
+        
         if(s.mode === 'chess-swiss') {
           var cs = s.chessSwiss;
           selectedRounds.sort(function(a,b){ return a - b; });
