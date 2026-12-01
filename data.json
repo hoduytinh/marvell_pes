@@ -20435,6 +20435,14 @@
         "5-1": {
           "hg": 0,
           "ag": 1
+        },
+        "4-4": {
+          "hg": 2,
+          "ag": 1
+        },
+        "5-5": {
+          "hg": 2,
+          "ag": 3
         }
       },
       "rounds": [
@@ -21239,6 +21247,10 @@
         "5-1": {
           "hg": 3,
           "ag": 1
+        },
+        "6-2": {
+          "hg": 3,
+          "ag": 3
         }
       },
       "rounds": [
@@ -25444,7 +25456,7 @@
       "tournamentPhase": "group"
     }
   },
-  "current": "scsml9z1",
+  "current": "s4fvc53z",
   "teamMasterList": [
     "Chính",
     "Duy Jj",
