@@ -158,7 +158,10 @@ function rsReviewBtns(sid, key){
   return '<button type="button" class="ghost rs-ok" data-rs-ok' + d + '>✅ ' + rsL('Duyệt', 'Approve') + '</button>' +
     '<button type="button" class="ghost rs-rej" data-rs-rej' + d + ' title="' + escapeHtml(rsL('Bỏ kết quả này, cho gửi lại', 'Discard, allow a new submission')) + '">🔁 ' + rsL('Cho gửi lại', 'Reopen') + '</button>';
 }
+// Submitted scores are shown only to approvers (accounts may be shared, so not even to the sender).
+function rsSeeScore(){ return canApproveResults(); }
 function rsBadge(sub){
+  if(!rsSeeScore(sub)) return '<span class="rs-badge">🔒 ' + rsL('Đã có kết quả gửi lên, chờ duyệt', 'A result was submitted, awaiting approval') + '</span>';
   return '<span class="rs-badge">📨 ' + rsL('Chờ duyệt', 'Awaiting approval') + ' <b class="no-i18n">' + sub.hg + '-' + sub.ag + '</b></span>' +
     '<span class="rs-by muted no-i18n">' + escapeHtml(String(sub.by || '?')) + (sub.ts ? ' · ' + rsWhen(sub.ts) : '') + '</span>';
 }
@@ -170,7 +173,7 @@ function rsAmRow(sid, s, m){
   var pl = isPlayer(), sub = m.res ? null : rsPending(sid, m.key), x = { cls: pl ? 'am-p' : '', lock: pl };
   if(sub){
     x.cls += ' am-subm';
-    if(pl){ x.hg = sub.hg; x.ag = sub.ag; }
+    if(pl && rsSeeScore(sub)){ x.hg = sub.hg; x.ag = sub.ag; }
     x.line = rsLineHtml(sid, m.key, sub);
   } else if(pl && rsCanSend(sid, m.key)) x.acts = rsSendBtn(sid, m.key, true);
   return x;
@@ -179,7 +182,7 @@ function rsAmRow(sid, s, m){
 // Top of the "📝 Nhập kết quả" tab: status + pending submissions of every open season.
 function rsPanelHtml(){
   if(!rsActive()) return '';
-  var pl = isPlayer(), me = (authSession() || {}).u, note = '';
+  var pl = isPlayer(), rev = canApproveResults(), note = '';
   if(RS_STATE === '') note = '⏳ ' + rsL('Đang tải kết quả đã gửi…', 'Loading submitted results…');
   else if(RS_STATE === 'denied') note = '⚠️ ' + (pl ? rsL('Chức năng gửi kết quả chưa được bật, hãy báo admin.', 'Result submission is not enabled yet, contact an admin.')
     : rsL('Firebase chưa cho phép "submissions": thêm luật trong Firebase console để player gửi được kết quả.', 'Firebase does not allow "submissions" yet: add the rules in the Firebase console.'));
@@ -193,7 +196,7 @@ function rsPanelHtml(){
     started = rsStartedRounds(ms);
     ms.forEach(function(m){
       var sub = m.res ? null : rsPending(sid, m.key);
-      if(!sub || (pl && sub.by !== me)) return;
+      if(!sub || !rev) return;
       var t = rsTeams(s, m);
       items.push({ ts: +sub.ts || 0, live: !!started[m.round], html: '<div class="rs-item">' +
         '<span class="rs-where"><b class="no-i18n">' + escapeHtml(s.name || sid) + '</b> · ' + escapeHtml(String(m.stage)) + '</span>' +
@@ -204,7 +207,7 @@ function rsPanelHtml(){
     });
   });
   items.sort(function(a, b){ return a.ts - b.ts; });
-  var head = pl ? rsL('📨 Bạn đã gửi, đang chờ duyệt', '📨 Your submissions awaiting approval') : rsL('📨 Chờ duyệt', '📨 Awaiting approval');
+  var head = !rev ? rsL('📨 Bạn đã gửi, đang chờ duyệt', '📨 Your submissions awaiting approval') : rsL('📨 Chờ duyệt', '📨 Awaiting approval');
   var html = '<div class="rs-panel">';
   if(pl) html += '<div class="rs-help muted">' + rsL('Bấm <b>📨 Gửi</b> ở trận chưa có kết quả. Mỗi trận chỉ gửi được 1 lần và không sửa được; kết quả chỉ được lưu khi admin/mod duyệt.',
     'Press <b>📨 Send</b> on a match without a result. Each match can be submitted once and cannot be edited; it is saved only after an admin/mod approves it.') + '</div>';
@@ -213,18 +216,18 @@ function rsPanelHtml(){
     ? rsL('Đang tự động duyệt kết quả của vòng đang đá dở', 'Results of rounds in progress are approved automatically')
     : rsL('Tự động duyệt đang tắt', 'Auto approve is off')) + '">' + (auto ? '🤖 Auto' : '⏸️ Manual') + '</span>';
   var autoCtl = '';
-  if(!pl && isSuperAdmin()) autoCtl = '<button type="button" class="ghost rs-auto' + (auto ? ' on' : '') + '" data-rs-auto aria-pressed="' + auto + '" title="' + escapeHtml(auto
+  if(rev && isSuperAdmin()) autoCtl = '<button type="button" class="ghost rs-auto' + (auto ? ' on' : '') + '" data-rs-auto aria-pressed="' + auto + '" title="' + escapeHtml(auto
     ? rsL('Đang BẬT: kết quả gửi lên cho vòng đang đá dở được duyệt tự động. Bấm để tắt.', 'ON: submissions for rounds in progress are approved automatically. Click to turn off.')
     : rsL('Đang TẮT. Bấm để tự động duyệt kết quả gửi lên cho vòng đang đá dở.', 'OFF. Click to approve submissions for rounds in progress automatically.')) + '">' +
     (auto ? '🤖 Auto Approve: ' + rsL('BẬT', 'ON') : '⏸️ Auto Approve: ' + rsL('TẮT', 'OFF')) + '</button>';
-  else if(!pl) autoCtl = autoIc;
+  else if(rev) autoCtl = autoIc;
   // Rounds already started (≥1 score) first, then rounds not played yet.
   var part = function(live, label){
     var list = items.filter(function(i){ return i.live === live; });
-    return '<div class="rs-sub' + (live ? ' rs-live' : ' rs-later') + '"><div class="rs-subhead">' + label + ' <span class="rs-count">' + list.length + '</span>' + (live && !pl ? ' ' + autoIc : '') + '</div>' +
+    return '<div class="rs-sub' + (live ? ' rs-live' : ' rs-later') + '"><div class="rs-subhead">' + label + ' <span class="rs-count">' + list.length + '</span>' + (live && rev ? ' ' + autoIc : '') + '</div>' +
       (list.length ? '<div class="rs-items">' + list.map(function(i){ return i.html; }).join('') + '</div>' : '<div class="muted rs-empty">' + rsL('Không có.', 'None.') + '</div>') + '</div>';
   };
-  if(items.length || !pl) html += '<div class="rs-head">' + head + ' <span class="rs-count">' + items.length + '</span>' + (autoCtl ? ' ' + autoCtl : '') + '</div>' +
+  if(items.length || rev) html += '<div class="rs-head">' + head + ' <span class="rs-count">' + items.length + '</span>' + (autoCtl ? ' ' + autoCtl : '') + '</div>' +
     (items.length ? part(true, '⏳ ' + rsL('Vòng đang đá dở', 'Rounds in progress')) + part(false, '⚪ ' + rsL('Vòng chưa diễn ra', 'Rounds not started'))
       : '<div class="muted rs-empty">' + rsL('Không có kết quả nào chờ duyệt.', 'Nothing to approve.') + '</div>');
   return html + '</div>';
