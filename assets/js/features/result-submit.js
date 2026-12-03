@@ -61,7 +61,8 @@ function rsFetch(){
     if(RS_STATE !== 'ok') RS_STATE = 'err';
   }).then(function(){
     var sig = RS_STATE + JSON.stringify(RS_SUBS);
-    if(sig !== rsSig){ rsSig = sig; rsRefreshUi(); }
+    var auto = rsAutoRun();
+    if(sig !== rsSig || auto){ rsSig = sig; rsRefreshUi(); }
     return RS_STATE === 'ok';
   });
 }
@@ -86,6 +87,45 @@ function rsSend(sid, key, hg, ag){
 }
 
 // ---------- Review (admin / mod) ----------
+// Rounds of a season that already have ≥1 score ("rounds in progress").
+function rsStartedRounds(ms){
+  var started = {};
+  ms.forEach(function(m){ if(m.rest == null && m.res) started[m.round] = 1; });
+  return started;
+}
+
+// Auto Approve (state.rsAutoApprove, synced with the data; only an admin can switch it): every client
+// that may approve commits the pending submissions of rounds in progress when it fetches them.
+function rsAutoOn(){ return typeof state !== 'undefined' && !!state && state.rsAutoApprove === true; }
+function rsSetAuto(on){
+  if(!isSuperAdmin()) return;
+  if(on) state.rsAutoApprove = true; else delete state.rsAutoApprove;
+  saveAll();
+  toast(on ? rsL('🤖 Đã bật tự động duyệt (vòng đang đá dở)', '🤖 Auto approve ON (rounds in progress)') : rsL('⏸️ Đã tắt tự động duyệt', '⏸️ Auto approve OFF'));
+  rsRefreshUi(); // show the new state right away (rsFetch only re-renders when the submissions change)
+  if(on) rsFetch();
+}
+function rsAutoRun(){
+  if(!rsAutoOn() || RS_STATE !== 'ok' || !canApproveResults() || amBusy) return 0;
+  var ae = document.activeElement;
+  if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return 0; // never disturb typing, retry on the next fetch
+  if(document.querySelector('dialog[open]')) return 0;
+  var n = 0;
+  amSeasonIds().forEach(function(sid){
+    var s = state.seasons[sid], ms;
+    if(!RS_SUBS[rsFbKey(sid)] || !rsCanReview(sid)) return;
+    try { ms = collectSeasonMatches(s).filter(function(m){ return m.rest == null; }); } catch(e){ return; }
+    var started = rsStartedRounds(ms);
+    ms.forEach(function(m){
+      if(m.res || !started[m.round]) return;
+      var sub = rsPending(sid, m.key);
+      if(sub && amCommit(sid, m.key, sub.hg, sub.ag)) n++;
+    });
+  });
+  if(n) toast(rsL('🤖 Tự động duyệt ' + n + ' kết quả', '🤖 Auto-approved ' + n + ' result(s)'));
+  return n;
+}
+
 function rsApprove(sid, key){
   var sub = rsPending(sid, key);
   if(!sub || !rsCanReview(sid)) return;
@@ -148,9 +188,9 @@ function rsPanelHtml(){
   (typeof amSeasonIds === 'function' ? amSeasonIds() : []).forEach(function(sid){
     var s = state.seasons[sid], subs = RS_SUBS[rsFbKey(sid)];
     if(!subs) return;
-    var ms, started = {};
+    var ms, started;
     try { ms = collectSeasonMatches(s); } catch(e){ return; }
-    ms.forEach(function(m){ if(m.rest == null && m.res) started[m.round] = 1; });
+    started = rsStartedRounds(ms);
     ms.forEach(function(m){
       var sub = m.res ? null : rsPending(sid, m.key);
       if(!sub || (pl && sub.by !== me)) return;
@@ -169,13 +209,22 @@ function rsPanelHtml(){
   if(pl) html += '<div class="rs-help muted">' + rsL('Bấm <b>📨 Gửi</b> ở trận chưa có kết quả. Mỗi trận chỉ gửi được 1 lần và không sửa được; kết quả chỉ được lưu khi admin/mod duyệt.',
     'Press <b>📨 Send</b> on a match without a result. Each match can be submitted once and cannot be edited; it is saved only after an admin/mod approves it.') + '</div>';
   if(note) html += '<div class="rs-note">' + note + '</div>';
+  var auto = rsAutoOn(), autoIc = '<span class="rs-auto-ic' + (auto ? ' on' : '') + '" title="' + escapeHtml(auto
+    ? rsL('Đang tự động duyệt kết quả của vòng đang đá dở', 'Results of rounds in progress are approved automatically')
+    : rsL('Tự động duyệt đang tắt', 'Auto approve is off')) + '">' + (auto ? '🤖 Auto' : '⏸️ Manual') + '</span>';
+  var autoCtl = '';
+  if(!pl && isSuperAdmin()) autoCtl = '<button type="button" class="ghost rs-auto' + (auto ? ' on' : '') + '" data-rs-auto aria-pressed="' + auto + '" title="' + escapeHtml(auto
+    ? rsL('Đang BẬT: kết quả gửi lên cho vòng đang đá dở được duyệt tự động. Bấm để tắt.', 'ON: submissions for rounds in progress are approved automatically. Click to turn off.')
+    : rsL('Đang TẮT. Bấm để tự động duyệt kết quả gửi lên cho vòng đang đá dở.', 'OFF. Click to approve submissions for rounds in progress automatically.')) + '">' +
+    (auto ? '🤖 Auto Approve: ' + rsL('BẬT', 'ON') : '⏸️ Auto Approve: ' + rsL('TẮT', 'OFF')) + '</button>';
+  else if(!pl) autoCtl = autoIc;
   // Rounds already started (≥1 score) first, then rounds not played yet.
   var part = function(live, label){
     var list = items.filter(function(i){ return i.live === live; });
-    return '<div class="rs-sub' + (live ? ' rs-live' : ' rs-later') + '"><div class="rs-subhead">' + label + ' <span class="rs-count">' + list.length + '</span></div>' +
+    return '<div class="rs-sub' + (live ? ' rs-live' : ' rs-later') + '"><div class="rs-subhead">' + label + ' <span class="rs-count">' + list.length + '</span>' + (live && !pl ? ' ' + autoIc : '') + '</div>' +
       (list.length ? '<div class="rs-items">' + list.map(function(i){ return i.html; }).join('') + '</div>' : '<div class="muted rs-empty">' + rsL('Không có.', 'None.') + '</div>') + '</div>';
   };
-  if(items.length || !pl) html += '<div class="rs-head">' + head + ' <span class="rs-count">' + items.length + '</span></div>' +
+  if(items.length || !pl) html += '<div class="rs-head">' + head + ' <span class="rs-count">' + items.length + '</span>' + (autoCtl ? ' ' + autoCtl : '') + '</div>' +
     (items.length ? part(true, '⏳ ' + rsL('Vòng đang đá dở', 'Rounds in progress')) + part(false, '⚪ ' + rsL('Vòng chưa diễn ra', 'Rounds not started'))
       : '<div class="muted rs-empty">' + rsL('Không có kết quả nào chờ duyệt.', 'Nothing to approve.') + '</div>');
   return html + '</div>';
@@ -310,6 +359,7 @@ function rsDialogSend(){
 document.addEventListener('click', function(e){
   var t = e.target, b = t && t.closest && t.closest('[data-rs-send],[data-rs-ok],[data-rs-rej],[data-rs-goto]');
   if(t && t.closest && t.closest('#btnRsToggle')){ rsToggleHidden(); return; }
+  if(t && t.closest && t.closest('[data-rs-auto]')){ e.preventDefault(); rsSetAuto(!rsAutoOn()); return; }
   if(!b){
     if(t && t.closest && t.closest('#btnAdminFixtures,[data-sp-tab="admin"]') && Date.now() - rsLastFetch > 10000) rsFetch();
     return;
