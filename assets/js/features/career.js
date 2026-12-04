@@ -1354,6 +1354,7 @@ function openStatsPage(tab, name, year){
   document.querySelectorAll('dialog[open]').forEach(function(d){ try { d.close(); } catch(e){} });
   var host = $('statsPage');
   if(!host) return;
+  if(typeof closeAutoPage === 'function') closeAutoPage(true);
   host.hidden = false;
   document.body.classList.add('page-stats');
   if(typeof pesSeasonSelSync === 'function') pesSeasonSelSync();

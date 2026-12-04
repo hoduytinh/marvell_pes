@@ -1,8 +1,10 @@
 // Marvell PES Club - features/auto-remind.js (shared global scope, load order set in index.html)
-// 🔔 Auto Remind (permission 'remind', header button #btnAutoRemind): posts a Slack reminder for
+// 🤖 Auto page (permission 'remind', header button #btnAutoRemind, <main id="autoPage">, body.page-auto like the Dashboard),
+// tab 🔔 Remind: posts a Slack reminder for
 // every round in progress (≥1 score, a Slack thread link or match day reached, not finished) of the open seasons, listing the matches still
 // to play. Level Normal / High / Urgent = days late versus the round's match day (editable).
-// - Settings: state.autoRemind = {on, time 'HH:MM' (Vietnam time), lv {n,h,u} days, hook, lang, last};
+// - ON / OFF per season: season.autoRemind = {on} (arRemOn; no per-season value yet → the old global state.autoRemind.on).
+// - Settings: state.autoRemind = {time 'HH:MM' (Vietnam time), lv {n,h,u} days, hook, lang, last};
 //   per round: season.remind[roundLabel] = {date 'YYYY-MM-DD' (Vietnam), thread (Slack thread link → reply in it),
 //   max 'YYYY-MM-DD' (last day to play, manual)}. Entering a thread link pre-fills an empty match day with today.
 //   Without a manual max, max day = match day + state.autoRemind.md days ("Không thi đấu" setting, empty = off).
@@ -18,8 +20,10 @@
 //   Without that Firebase rule only cloud writers post, using state.autoRemind.last as the lock.
 // - Per round: Normal and High are each posted ONCE (for the current match day), Urgent every day.
 //   Posted levels = the day records' `s` {round key: 'level|match day'} (+ season.remind[round].sent without the rule).
-// - The single webhook URL is only obfuscated (the data file is public): not a real secret.
-//   The thread must be in the webhook's channel.
+// - Rounds without a Slack thread link are NOT posted, but still count as reminded (day record / sent levels).
+// - The single webhook URL (⚙️ Setting tab) is only obfuscated (the data file is public): not a real secret.
+//   Without thread_ts a webhook posts a new message in its own channel; the thread must be in that channel.
+// - The page has 4 tabs: 🔔 Remind and ⚙️ Setting (this file), 📮 Post Round and 📰 PesNews (features/auto-post.js).
 
 var AR_FB = 'https://pes-chat-box-default-rtdb.asia-southeast1.firebasedatabase.app';
 var AR_HOOK_RE = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_\/-]+$/;
@@ -53,6 +57,14 @@ function arCfg(){
     lv: { n: arNum(lv.n, 1), h: arNum(lv.h, 3), u: arNum(lv.u, 5) }, md: c.md == null || c.md === '' ? null : arNum(c.md, null),
     hook: c.hook || '', lang: c.lang === 'en' ? 'en' : 'vi', last: c.last || '' };
 }
+// Daily reminders / Không thi đấu ON for a season (season.autoRemind.on, else the old global switch).
+function arRemOn(s){
+  var c = s && s.autoRemind;
+  return c && typeof c.on === 'boolean' ? c.on : arCfg().on;
+}
+function arAnyRemOn(){
+  return (typeof amSeasonIds === 'function' ? amSeasonIds() : []).some(function(id){ return arRemOn(state.seasons[id]); });
+}
 function arSetCfg(patch){
   var c = state.autoRemind || (state.autoRemind = {});
   Object.keys(patch).forEach(function(k){ c[k] = patch[k]; });
@@ -83,6 +95,8 @@ function arThreadTs(url){
   var p = /\/archives\/[A-Z0-9]+\/p(\d{10})(\d{6})/i.exec(url);
   return p ? p[1] + '.' + p[2] : '';
 }
+// Channel ID of a Slack message link ('' if none).
+function arThreadCh(url){ var m = /\/archives\/([A-Z0-9]+)\/p\d/i.exec(String(url || '')); return m ? m[1].toUpperCase() : ''; }
 
 // Vietnam time (UTC+7).
 function arVn(ts){ return new Date((ts == null ? Date.now() : +ts) + 7 * 3600000); }
@@ -149,7 +163,7 @@ function arRounds(sid){
     var ts = arThreadTs(r.thread), pending = list.filter(function(m){ return !m.res && tagged.indexOf(m) < 0; });
     // Current round: ≥1 score OR a Slack thread link OR match day reached (pesRoundMd), and not finished.
     // overdue: past the max day → np = its unplayed matches that can take -1 : -1 (no knock-out).
-    return { sid: sid, s: s, round: g, total: list.length, done: done,
+    return { sid: sid, s: s, round: g, list: list, total: list.length, done: done,
       live: (done > 0 || !!ts || (!!date && date <= today)) && done < list.length, finished: done === list.length,
       pending: pending, date: date, delay: delay, level: lv, max: max, maxSet: maxSet, maxAuto: !maxSet && !!max,
       overdue: !!max && today > max && pending.length > 0,
@@ -207,11 +221,12 @@ function arMarkSent(jobs, day, inState){
 
 // Rounds to remind now (webhook set):
 // - in progress, with a match day, late enough → unplayed matches (+ the "Không thi đấu" ones as a warning);
-//   daily = the auto run: Normal / High once per match day, Urgent every day (arDue); manual send = all;
+//   daily = the auto run: seasons ON only, Normal / High once per match day, Urgent every day (arDue); manual send = all;
 // - first day after the max day with tagged matches (round may now be complete) → "Không thi đấu" notice only.
 function arJobs(daily){
   var out = [], today = arToday();
   (typeof amSeasonIds === 'function' ? amSeasonIds() : []).forEach(function(sid){
+    if(daily && !arRemOn(state.seasons[sid])) return;
     arRounds(sid).forEach(function(x){
       if(!x.hook) return;
       if(x.live && x.level && x.pending.length){ if(!daily || arDue(x)) out.push(x); }
@@ -287,10 +302,12 @@ function arPost(hook, text, ts, blocks){
   if(ts) p.thread_ts = ts;
   return fetch(hook, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ payload: JSON.stringify(p) }) });
 }
+// Rounds without a thread link are skipped (not posted) but still count as sent by the caller (skip).
 function arSend(jobs){
-  var res = { ok: 0, fail: [] };
+  var res = { ok: 0, skip: 0, fail: [] };
   return jobs.reduce(function(p, x){
     return p.then(function(){
+      if(!x.ts){ res.skip++; return; }
       var lv = x.level || (x.pending.length ? 'normal' : 'np');
       return arPost(x.hook, arMessage(x, lv), x.ts, arBlocks(x, lv)).then(function(){ res.ok++; },
         function(e){ res.fail.push(x.round + ': ' + (e && e.message || e)); });
@@ -331,10 +348,10 @@ function arTick(){
   if(arBusy || typeof state === 'undefined' || !state || !authSession() || typeof PES_SYSTEM_ID === 'undefined') return;
   var cfg = arCfg(), today = arToday(), lk = 'pesArDone@' + PES_SYSTEM_ID;
   if(arFfDay !== today && arForfeit() >= 0) arFfDay = today; // -1 = not ready (OFF / submissions not loaded) → retry
-  if(!cfg.on || arHHMM() < arAddMin(cfg.time, AR_BOT_GRACE) || arFfP) return; // forfeits still being sent → next tick lists them as "Không thi đấu"
+  if(!arAnyRemOn() || arHHMM() < arAddMin(cfg.time, AR_BOT_GRACE) || arFfP) return; // forfeits still being sent → next tick lists them as "Không thi đấu"
   try { if(localStorage.getItem(lk) === today) return; } catch(e){}
   var done = function(){ try { localStorage.setItem(lk, today); } catch(e){} };
-  var jobs = arJobs();
+  var jobs = arJobs().filter(function(x){ return arRemOn(x.s); });
   if(!jobs.length){ done(); return; }
   arBusy = true;
   // Posted levels first (Normal / High only once) — network error → retry next tick.
@@ -350,7 +367,7 @@ function arTick(){
     });
   }).then(function(res){
     done();
-    if(res && arCan()) toast('🔔 Auto Remind: ' + arL('đã gửi ', 'sent ') + res.ok + '/' + jobs.length);
+    if(res && arCan()) toast('🔔 Remind: ' + arL('đã gửi ', 'sent ') + res.ok + '/' + jobs.length + (res.skip ? ' (' + res.skip + arL(' vòng chưa có link thread: bỏ qua)', ' without thread link: skipped)') : ''));
     if(res && res.fail.length) console.warn('Auto Remind:', res.fail);
     arRender();
   }).catch(function(e){ console.warn('Auto Remind: check failed', e); })
@@ -365,10 +382,10 @@ function arFfSent(sid, key, max){
   return Object.keys(subs).some(function(k){ return k.indexOf(p) === 0 && subs[k] && subs[k].ff === max; });
 }
 function arForfeit(){
-  if(!arCfg().on || typeof rsSend !== 'function' || RS_STATE !== 'ok' || !authSession()) return -1;
+  if(!arAnyRemOn() || typeof rsSend !== 'function' || RS_STATE !== 'ok' || !authSession()) return -1;
   var jobs = [];
   (typeof amSeasonIds === 'function' ? amSeasonIds() : []).forEach(function(sid){
-    if(!rsOpenSeason(state.seasons[sid])) return;
+    if(!rsOpenSeason(state.seasons[sid]) || !arRemOn(state.seasons[sid])) return;
     arRounds(sid).forEach(function(x){
       if(!x.overdue) return;
       x.np.forEach(function(m){
@@ -402,11 +419,16 @@ function arForfeit(){
 function arSyncBtn(){
   var b = document.getElementById('btnAutoRemind');
   if(!b) return;
-  var on = arCfg().on, txt = '🔔 Auto Remind ' + (on ? 'ON' : 'OFF');
+  // ON = any season's daily reminders / auto post / PesNews.
+  var on = arAnyRemOn() || Object.keys((typeof state !== 'undefined' && state && state.seasons) || {}).some(function(id){
+    var s = state.seasons[id] || {};
+    return !!((s.autoPost && s.autoPost.on) || (s.autoNews && s.autoNews.on));
+  });
+  var txt = '🤖 Auto ' + (on ? 'ON' : 'OFF');
   if(b.textContent !== txt) b.textContent = txt;
   b.classList.toggle('ar-on', on);
   b.classList.toggle('ar-off', !on);
-  b.title = arL('Nhắc lịch thi đấu lên Slack', 'Slack match reminders');
+  b.title = arL('Slack tự động: nhắc lịch, post vòng, PesNews', 'Slack automation: reminders, round posts, PesNews');
 }
 
 function arStatusHtml(cfg){
@@ -419,9 +441,9 @@ function arStatusHtml(cfg){
       '⚠️ ' + arL('Firebase chưa cho phép nhánh "remind" → chỉ tài khoản có quyền ghi dữ liệu mới tự gửi được.',
         'Firebase rules do not allow "remind" yet → only accounts that can write data auto-send.');
   else if(d.st === 'none')
-    s = cfg.on ? '⏳ ' + arL('Hôm nay chưa gửi — bot GitHub sẽ gửi sau ', 'Not sent today — the GitHub bot posts after ') + cfg.time +
+    s = arAnyRemOn() ? '⏳ ' + arL('Hôm nay chưa gửi — bot GitHub sẽ gửi sau ', 'Not sent today — the GitHub bot posts after ') + cfg.time +
         arL(' (kiểm tra mỗi giờ); dự phòng: người đăng nhập mở web sau ', ' (checks every hour); fallback: a logged-in visitor after ') + arAddMin(cfg.time, AR_BOT_GRACE)
-      : '⏸️ ' + arL('Chế độ tự động đang tắt', 'Auto mode is off');
+      : '⏸️ ' + arL('Nhắc tự động đang tắt ở mọi giải', 'Daily reminders are off for every season');
   else if(d.st === 'err') s = '⚠️ ' + arL('Không đọc được trạng thái hôm nay (mạng).', 'Cannot read today\'s status (network).');
   else s = '⏳ …';
   return '<div class="ar-status">📅 ' + arL('Hôm nay ', 'Today ') + arFmtDate(today) + ' · ' + arL('giờ VN ', 'Vietnam time ') + arHHMM() + '<br>' + s + '</div>';
@@ -464,11 +486,16 @@ function arSeasonHtml(sid){
   });
   var open = editing || !arFold()[sid];
   var pill = function(cls, t){ return ' <span class="ar-lv ar-lv-' + cls + '">' + t + '</span>'; };
+  // Auto post planned days (📮 Post Round) of rounds without a match day yet.
+  var plan = typeof apPlanMap === 'function' ? apPlanMap(sid) : {}, on = arRemOn(s);
   return '<details class="ar-season" data-ar-fold="' + escapeHtml(sid) + '"' + (open ? ' open' : '') + '><summary class="ar-sname">🏆 ' + escapeHtml(s.name || sid) +
     ' <small class="muted">' + rows.length + arL(' vòng chưa xong', ' unfinished round(s)') + '</small>' +
+    (on ? pill('normal', '🟢 Auto') : ' <span class="ar-lv ar-lv-off">🔴 Auto OFF</span>') +
     (live ? pill('normal', '⏳ ' + live + arL(' đang đá', ' in progress')) : '') +
     (due ? pill('high', '🔔 ' + due + arL(' cần nhắc', ' to remind')) : '') +
     (np ? pill('np', '⛔ ' + np) : '') + '</summary>' +
+    '<div class="ar-grid"><button type="button" class="ar-toggle ap-toggle' + (on ? ' on' : '') + '" data-ar-stoggle data-ar-sid="' + escapeHtml(sid) + '">' +
+      (on ? '🟢 ' + arL('Nhắc tự động hằng ngày: BẬT', 'Daily reminders: ON') : '🔴 ' + arL('Nhắc tự động hằng ngày: TẮT', 'Daily reminders: OFF')) + '</button></div>' +
     '<div class="ar-scroll"><table class="ar-table"><thead><tr><th>' + arL('Vòng', 'Round') + '</th><th>' + arL('Đã đá', 'Played') + '</th><th>' +
     arL('Ngày thi đấu (giờ VN)', 'Match day (Vietnam)') + '</th><th>' + arL('Ngày tối đa', 'Max day') + '</th><th>' + arL('Link thread Slack', 'Slack thread link') + '</th><th>' + arL('Mức nhắc', 'Level') + '</th><th></th></tr></thead><tbody>' +
     rows.map(function(x){
@@ -478,37 +505,60 @@ function arSeasonHtml(sid){
       var tip = function(vi, en){ return ' title="' + escapeHtml(arL(vi, en)) + '"'; };
       return '<tr class="' + (x.live ? 'ar-live' : 'ar-todo') + (ed ? ' ar-editing' : '') + '"><td>' + (x.live ? '⏳ ' : '⚪ ') + escapeHtml(x.round) + '</td>' +
         '<td>' + x.done + '/' + x.total + '</td>' +
-        '<td><input type="date" data-ar-rdate' + a + dis + ' data-ar-key="d|' + key + '" value="' + escapeHtml(dv) + '"></td>' +
+        '<td><input type="date" data-ar-rdate' + a + dis + ' data-ar-key="d|' + key + '" value="' + escapeHtml(dv) + '">' +
+          (!dv && plan[x.round] ? ' <small class="muted"' + tip('📮 Post Round: ngày tự động post (= ngày thi đấu)', '📮 Post Round: auto post day (= match day)') + '>📮 ' +
+            plan[x.round].slice(8) + '/' + plan[x.round].slice(5, 7) + '</small>' : '') + '</td>' +
         '<td><input type="date" data-ar-rmax' + a + dis + (ma ? ' class="ar-auto"' : '') + ' data-ar-key="m|' + key + '" value="' + escapeHtml(mv) + '"' +
           tip('Qua ngày này mà chưa đá → Không thi đấu (gửi -1 : -1 chờ duyệt). Nghiêng = tự động (ngày thi đấu + số ngày "Không thi đấu"); xoá trống = quay về tự động',
             'Unplayed after this day → Not played (-1 : -1 submitted for approval). Italic = automatic (match day + "Not played" days); clear = back to automatic') + '></td>' +
         '<td><div class="ar-thread"><input type="url" spellcheck="false" class="ar-hook" data-ar-rthread' + a + dis + ' data-ar-key="t|' + key +
-          '" placeholder="' + escapeHtml(arL('(trống = gửi thẳng vào kênh)', '(empty = post to the channel)')) + '" value="' + escapeHtml(tv) + '">' +
+          '" placeholder="' + escapeHtml(arL('(trống = không post nhắc nhở)', '(empty = no reminder posted)')) + '" value="' + escapeHtml(tv) + '">' +
           (x.ts ? '<a href="' + escapeHtml(x.thread) + '" target="_blank" rel="noopener"' + tip('Mở thread', 'Open thread') + '>↗</a>' : '') + '</div></td>' +
         '<td>' + arLevelHtml(x) + '</td>' +
         '<td class="ar-act">' + (ed
           ? '<button type="button" class="primary" data-ar-save' + a + tip('Lưu ngày + link thread', 'Save days + thread link') + '>💾</button>' +
             '<button type="button" class="ghost" data-ar-cancel' + a + tip('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
           : '<button type="button" class="ghost" data-ar-edit' + a + tip('Sửa ngày / link thread', 'Edit days / thread link') + '>✏️</button>' +
-            '<button type="button" class="ghost" data-ar-send1' + a + (x.hook && (x.pending.length || x.tagged.length) ? '' : ' disabled') +
-              tip('Gửi nhắc vòng này ngay', 'Send this round\'s reminder now') + '>📣</button>') + '</td></tr>';
+            '<button type="button" class="ghost" data-ar-send1' + a + (x.hook && x.ts && (x.pending.length || x.tagged.length) ? '' : ' disabled') +
+              (x.ts ? tip('Gửi nhắc vòng này ngay', 'Send this round\'s reminder now') : tip('Chưa có link thread → không post', 'No thread link → nothing is posted')) + '>📣</button>') + '</td></tr>';
     }).join('') + '</tbody></table></div></details>';
 }
 
+// ⚙️ Setting tab: the Slack webhook shared by Remind / Post Round / PesNews.
+function arSetTabHtml(cfg){
+  var hk = arDec(cfg.hook), hed = arHookEdit != null;
+  return '<div class="ar-grid">' +
+      '<div class="ar-wide ar-hookbox' + (hed ? ' ar-editing' : '') + '">Slack webhook <input type="password" autocomplete="off" spellcheck="false" class="ar-hook" data-ar-hook-in data-ar-key="f|hook"' +
+        (hed ? '' : ' disabled') + ' placeholder="' + (hed || !hk ? 'https://hooks.slack.com/services/…' : '') + '" value="' + escapeHtml(hed ? arHookEdit : hk) + '">' +
+        (hed
+          ? '<button type="button" class="primary" data-ar-hook-save' + arTip('Lưu webhook', 'Save webhook') + '>💾</button>' +
+            '<button type="button" class="ghost" data-ar-hook-cancel' + arTip('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
+          : '<span class="ar-lv ' + (hk ? 'ar-lv-normal">✅ ' + arL('Đã cài', 'Set') : 'ar-lv-urgent">⚠️ ' + arL('Chưa có', 'Missing')) + '</span>' +
+            '<button type="button" class="ghost" data-ar-hook-edit' + arTip('Sửa webhook', 'Edit webhook') + '>✏️</button>') + '</div>' +
+    '</div>' +
+    '<div class="ar-help muted">' + arL(
+      'Webhook Slack dùng chung cho 🔔 Remind, 📮 Post Round và 📰 PesNews. Mỗi webhook gắn với 1 kênh (chọn khi tạo webhook): 📮 Post Round post tin mới thẳng vào kênh đó; 🔔 Remind và 📰 PesNews trả lời vào thread của vòng (link thread phải nằm trong kênh của webhook; vòng chưa có link thread thì không post). Webhook chỉ được làm rối trong file dữ liệu công khai, không phải bí mật thật; để trống thì bot GitHub dùng secret SLACK_WEBHOOK (khi đó trình duyệt không post tay được).',
+      'Slack webhook shared by 🔔 Remind, 📮 Post Round and 📰 PesNews. A webhook belongs to one channel (picked when it was created): 📮 Post Round posts new messages straight into that channel; 🔔 Remind and 📰 PesNews reply in the round\'s thread (the thread link must be in the webhook\'s channel; rounds without a thread link are not posted). The webhook is only obfuscated in the public data file, not a real secret; leave it empty and the GitHub bot uses the SLACK_WEBHOOK secret (the browser then cannot post by hand).') + '</div>';
+}
+
 function arBodyHtml(){
-  var cfg = arCfg(), n = arJobs().length, se = arSetEdit, sdis = se ? '' : ' disabled';
+  var cfg = arCfg(), tab = typeof apBodyHtml === 'function' ? arTab : 'remind';
+  // Tab bar = the Dashboard's sticky .view-tabs (stays under the header while scrolling).
+  var head = typeof apTabsHtml === 'function' ? apTabsHtml()
+    : '<div class="view-tabs sp-tabs"><button type="button" class="view-tab sp-back" data-ar-back>← ' + arL('Về mùa giải', 'Back to season') + '</button></div>';
+  if(tab === 'set') return head + arSetTabHtml(cfg);
+  if(tab !== 'remind') return head + apBodyHtml();
+  var n = arJobs().length, se = arSetEdit, sdis = se ? '' : ' disabled';
   var sv = function(k){ return se ? se[k] : k === 'time' ? cfg.time : k === 'lang' ? cfg.lang : k === 'md' ? (cfg.md == null ? '' : cfg.md + '') : cfg.lv[k] + ''; };
   var num = function(k, lbl, cls){
     return '<label><span class="ar-lv ar-lv-' + cls + '">' + lbl + '</span> ' + arL('trễ ≥', 'late ≥') +
       ' <input type="number" min="0" max="365" class="ar-num" data-ar-f="' + k + '" data-ar-key="f|' + k + '"' + sdis + ' value="' + escapeHtml(sv(k)) + '"> ' + arL('ngày', 'day(s)') + '</label>';
   };
   var seasons = (typeof amSeasonIds === 'function' ? amSeasonIds() : []).map(arSeasonHtml).join('');
-  var hk = arDec(cfg.hook), hed = arHookEdit != null;
   var tipH = function(vi, en){ return ' title="' + escapeHtml(arL(vi, en)) + '"'; };
-  return '<div class="ar-head"><h4>🔔 Auto Remind</h4><button type="button" class="ar-toggle' + (cfg.on ? ' on' : '') + '" data-ar-toggle>' +
-      (cfg.on ? '🟢 ' + arL('Tự động hằng ngày: BẬT', 'Daily auto: ON') : '🔴 ' + arL('Tự động hằng ngày: TẮT', 'Daily auto: OFF')) + '</button>' +
-      '<button type="button" class="ar-close" data-close title="' + arL('Đóng', 'Close') + '">✕</button></div>' +
-    arStatusHtml(cfg) +
+  return head +
+    '<div class="ar-statusrow">' + arStatusHtml(cfg) +
+      '<button type="button" class="primary" data-ar-run' + (n ? '' : ' disabled') + '>▶️ ' + arL('Gửi nhắc ngay', 'Send now') + ' (' + n + ')</button></div>' +
     '<div class="ar-grid ar-setbox' + (se ? ' ar-editing' : '') + '">' +
       '<label>' + arL('Gửi sau (giờ VN)', 'Send after (Vietnam time)') + ' <input type="time" data-ar-f="time" data-ar-key="f|time"' + sdis + ' value="' + escapeHtml(sv('time')) + '"></label>' +
       '<label>' + arL('Ngôn ngữ tin nhắn', 'Message language') + ' <select data-ar-f="lang" data-ar-key="f|lang" data-no-search' + sdis + '><option value="vi"' + (sv('lang') !== 'en' ? ' selected' : '') +
@@ -521,32 +571,23 @@ function arBodyHtml(){
         ? '<button type="button" class="primary" data-ar-set-save' + tipH('Lưu cài đặt', 'Save settings') + '>💾</button>' +
           '<button type="button" class="ghost" data-ar-set-cancel' + tipH('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
         : '<button type="button" class="ghost" data-ar-set-edit' + tipH('Sửa cài đặt', 'Edit settings') + '>✏️</button>') + '</span>' +
-    '</div><div class="ar-grid">' +
-      '<div class="ar-wide ar-hookbox' + (hed ? ' ar-editing' : '') + '">Slack webhook <input type="password" autocomplete="off" spellcheck="false" class="ar-hook" data-ar-hook-in data-ar-key="f|hook"' +
-        (hed ? '' : ' disabled') + ' placeholder="' + (hed || !hk ? 'https://hooks.slack.com/services/…' : '') + '" value="' + escapeHtml(hed ? arHookEdit : hk) + '">' +
-        (hed
-          ? '<button type="button" class="primary" data-ar-hook-save' + tipH('Lưu webhook', 'Save webhook') + '>💾</button>' +
-            '<button type="button" class="ghost" data-ar-hook-cancel' + tipH('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
-          : '<span class="ar-lv ' + (hk ? 'ar-lv-normal">✅ ' + arL('Đã cài', 'Set') : 'ar-lv-urgent">⚠️ ' + arL('Chưa có', 'Missing')) + '</span>' +
-            '<button type="button" class="ghost" data-ar-hook-edit' + tipH('Sửa webhook', 'Edit webhook') + '>✏️</button>') + '</div>' +
     '</div>' +
+    (cfg.hook ? '' : '<div class="ar-help">⚠️ ' + arL('Chưa có Slack webhook → cài ở tab ⚙️ Setting.', 'No Slack webhook → set it in the ⚙️ Setting tab.') + '</div>') +
     '<div class="ar-help muted">' + arL(
-      'Mỗi ngày sau giờ trên, bot GitHub Actions (chạy mỗi giờ, không cần ai mở web; nếu bot chưa gửi được thì 2 giờ sau người đăng nhập đầu tiên mở web sẽ gửi thay) kiểm tra các vòng đang đá (đã có ≥1 tỉ số, link thread Slack hoặc đã tới ngày thi đấu, chưa xong) đã có ngày thi đấu và trễ tới mức nhắc, rồi gửi Slack nhắc các trận chưa đá: mức Normal và High mỗi mức nhắc 1 lần, mức Urgent nhắc mỗi ngày 1 lần. Vòng có link thread sẽ được trả lời vào thread đó (Slack → tin nhắn gốc → ⋮ → Copy link; thread phải nằm trong kênh của webhook), trống thì gửi thẳng vào kênh. Người chơi có Slack ID (Team Master List) sẽ được tag trực tiếp. Nhập link thread khi chưa có ngày thi đấu → tự điền ngày hôm nay (sửa tay được). Ngày tối đa mặc định = ngày thi đấu + số ngày "Không thi đấu" (sửa tay từng vòng được). Khi Auto Remind BẬT, qua ngày tối đa mà trận chưa đá → Không thi đấu: tự gửi kết quả -1 : -1 lên chờ duyệt (đội -1 thua, 0đ; -1 : -1 cả 2 đội 0đ; không áp dụng cho trận loại trực tiếp).',
-      'Every day after the time above, the GitHub Actions bot (runs every hour, nobody needs to open the site; if it could not post, the first logged-in visitor 2 hours later posts instead) checks the rounds in progress (≥1 score, a Slack thread link or match day reached, not finished) that have a match day and are late enough, then posts a Slack reminder of the unplayed matches: Normal and High once each, Urgent once every day. Rounds with a thread link get a reply in that thread (Slack → parent message → ⋮ → Copy link; the thread must be in the webhook\'s channel), otherwise it goes to the channel. Players with a Slack ID (Team Master List) are tagged directly. Entering a thread link with no match day fills in today (editable). Default max day = match day + the "Not played" days (editable per round). With Auto Remind ON, matches still unplayed after the max day become Not played: a -1 : -1 result is submitted for approval (the -1 side loses, 0 pts; -1 : -1 = 0 pts each; not for knock-out matches).') + '</div>' +
-    (seasons || '<div class="muted">' + arL('Không có vòng nào chưa xong ở các giải đang mở.', 'No unfinished round in the open seasons.') + '</div>') +
-    '<div class="lg-dialog-foot"><button type="button" data-close>' + arL('Đóng', 'Close') + '</button> ' +
-      '<button type="button" class="primary" data-ar-run' + (n ? '' : ' disabled') + '>▶️ ' + arL('Gửi nhắc ngay', 'Send now') + ' (' + n + ')</button></div>';
+      'Mỗi ngày sau giờ trên, bot GitHub Actions (chạy mỗi giờ, không cần ai mở web; nếu bot chưa gửi được thì 2 giờ sau người đăng nhập đầu tiên mở web sẽ gửi thay) kiểm tra các vòng đang đá (đã có ≥1 tỉ số, link thread Slack hoặc đã tới ngày thi đấu, chưa xong) đã có ngày thi đấu và trễ tới mức nhắc, rồi gửi Slack nhắc các trận chưa đá: mức Normal và High mỗi mức nhắc 1 lần, mức Urgent nhắc mỗi ngày 1 lần. Vòng có link thread sẽ được trả lời vào thread đó (Slack → tin nhắn gốc → ⋮ → Copy link; thread phải nằm trong kênh của webhook); vòng chưa có link thread thì KHÔNG post lên Slack nhưng vẫn tính là đã nhắc. Người chơi có Slack ID (Team Master List) sẽ được tag trực tiếp. Nhập link thread khi chưa có ngày thi đấu → tự điền ngày hôm nay (sửa tay được). Ngày tối đa mặc định = ngày thi đấu + số ngày "Không thi đấu" (sửa tay từng vòng được). Khi nhắc tự động BẬT, qua ngày tối đa mà trận chưa đá → Không thi đấu: tự gửi kết quả -1 : -1 lên chờ duyệt (đội -1 thua, 0đ; -1 : -1 cả 2 đội 0đ; không áp dụng cho trận loại trực tiếp).',
+      'Every day after the time above, the GitHub Actions bot (runs every hour, nobody needs to open the site; if it could not post, the first logged-in visitor 2 hours later posts instead) checks the rounds in progress (≥1 score, a Slack thread link or match day reached, not finished) that have a match day and are late enough, then posts a Slack reminder of the unplayed matches: Normal and High once each, Urgent once every day. Rounds with a thread link get a reply in that thread (Slack → parent message → ⋮ → Copy link; the thread must be in the webhook\'s channel); rounds without a thread link are NOT posted but still count as reminded. Players with a Slack ID (Team Master List) are tagged directly. Entering a thread link with no match day fills in today (editable). Default max day = match day + the "Not played" days (editable per round). With daily reminders ON, matches still unplayed after the max day become Not played: a -1 : -1 result is submitted for approval (the -1 side loses, 0 pts; -1 : -1 = 0 pts each; not for knock-out matches).') + '</div>' +
+    (seasons || '<div class="muted">' + arL('Không có vòng nào chưa xong ở các giải đang mở.', 'No unfinished round in the open seasons.') + '</div>');
 }
 
 function arRender(){
   arSyncBtn();
-  if(!arDlg || !arDlg.isConnected) return;
-  var body = arDlg.querySelector('.ar-body'), ae = document.activeElement;
-  var key = ae && arDlg.contains(ae) ? ae.getAttribute('data-ar-key') : null, top = arDlg.scrollTop;
-  body.innerHTML = arBodyHtml();
-  arDlg.scrollTop = top;
+  if(!arDlg || !document.body.classList.contains('page-auto')) return;
+  if(!arCan()){ closeAutoPage(); return; }
+  var ae = document.activeElement, key = ae && arDlg.contains(ae) ? ae.getAttribute('data-ar-key') : null, y = window.scrollY;
+  arDlg.innerHTML = '<div class="ar-body">' + arBodyHtml() + '</div>';
+  window.scrollTo(window.scrollX, y);
   if(key){
-    var el = [].filter.call(body.querySelectorAll('[data-ar-key]'), function(x){ return x.getAttribute('data-ar-key') === key; })[0];
+    var el = [].filter.call(arDlg.querySelectorAll('[data-ar-key]'), function(x){ return x.getAttribute('data-ar-key') === key; })[0];
     if(el) try { el.focus(); } catch(e){}
   }
 }
@@ -562,13 +603,15 @@ function arLoadDay(){
 function arSendUi(jobs, btn){
   if(btn) btn.disabled = true;
   return arSend(jobs).then(function(res){
-    toast(res.fail.length ? '⚠️ ' + arL('Gửi lỗi: ', 'Failed: ') + res.fail.join('; ') : '📣 ' + arL('Đã gửi ', 'Sent ') + res.ok + arL(' nhắc nhở lên Slack', ' reminder(s) to Slack'));
+    toast(res.fail.length ? '⚠️ ' + arL('Gửi lỗi: ', 'Failed: ') + res.fail.join('; ') : '📣 ' + arL('Đã gửi ', 'Sent ') + res.ok + arL(' nhắc nhở lên Slack', ' reminder(s) to Slack') +
+      (res.skip ? ' · ' + res.skip + arL(' vòng chưa có link thread: bỏ qua', ' without thread link: skipped') : ''));
     if(btn) btn.disabled = false;
   });
 }
 
 function arClick(e){
   var t = e.target;
+  if(t.closest('[data-ar-back]')){ closeAutoPage(); window.scrollTo(0, 0); return; }
   if(!arCan()) return;
   // Season header: open / collapse, remembered per browser.
   var sm = t.closest('summary.ar-sname');
@@ -579,6 +622,7 @@ function arClick(e){
     arSetFold(dd.getAttribute('data-ar-fold'), !dd.open);
     return;
   }
+  if(typeof apClick === 'function' && apClick(e)) return;
   var sb = t.closest('[data-ar-set-edit],[data-ar-set-cancel],[data-ar-set-save]');
   if(sb){
     if(sb.hasAttribute('data-ar-set-edit')){
@@ -589,24 +633,29 @@ function arClick(e){
     arRender();
     return;
   }
-  if(t.closest('[data-ar-toggle]')){
-    var cf = arCfg(), on = !cf.on, due = arJobs(true).length;
+  var stg = t.closest('[data-ar-stoggle]');
+  if(stg){
+    var tsid = stg.getAttribute('data-ar-sid'), ss = state.seasons[tsid];
+    if(!ss) return;
+    var cf = arCfg(), on = !arRemOn(ss), due = arRounds(tsid).filter(function(r){ return r.hook && arDue(r); }).length, sn = ss.name || tsid;
     if(!confirm(on
-      ? arL('BẬT Auto Remind?', 'Turn ON Auto Remind?') + '\n\n' +
+      ? arL('BẬT nhắc tự động hằng ngày cho ', 'Turn ON daily reminders for ') + sn + '?\n\n' +
         arL('Mỗi ngày sau ' + cf.time + ' (giờ VN), các vòng đang đá còn trận chưa đá sẽ được nhắc trên Slack:',
           'Every day after ' + cf.time + ' (Vietnam time), rounds in progress with unplayed matches are reminded on Slack:') + '\n' +
         '• Normal (' + arL('trễ ≥ ', 'late ≥ ') + cf.lv.n + arL(' ngày', ' day(s)') + '): ' + arL('nhắc 1 lần', 'reminded once') + '\n' +
         '• High (' + arL('trễ ≥ ', 'late ≥ ') + cf.lv.h + arL(' ngày', ' day(s)') + '): ' + arL('nhắc 1 lần', 'reminded once') + '\n' +
         '• Urgent (' + arL('trễ ≥ ', 'late ≥ ') + cf.lv.u + arL(' ngày', ' day(s)') + '): ' + arL('nhắc mỗi ngày 1 lần', 'reminded every day') + '\n' +
-        '• ⛔ ' + arL('Qua ngày tối đa mà chưa đá → tự gửi Không thi đấu (-1 : -1) chờ duyệt', 'Unplayed after the max day → Not played (-1 : -1) submitted for approval') + '\n\n' +
-        (cf.hook ? arL('Hiện có ', 'Due now: ') + due + arL(' vòng cần nhắc.', ' round(s).') : '⚠️ ' + arL('Chưa có Slack webhook → chưa gửi được nhắc nhở.', 'No Slack webhook → reminders cannot be posted yet.'))
-      : arL('TẮT Auto Remind?', 'Turn OFF Auto Remind?') + '\n\n' +
-        arL('Sẽ ngừng tự nhắc Slack hằng ngày và ngừng tự gửi Không thi đấu. Vẫn gửi tay được bằng 📣 / ▶️.',
-          'Daily Slack reminders and automatic Not played stop. You can still post by hand with 📣 / ▶️.'))) return;
-    arSetCfg({ on: on });
-    toast('🔔 Auto Remind: ' + (on ? 'ON' : 'OFF'));
+        '• ⛔ ' + arL('Qua ngày tối đa mà chưa đá → tự gửi Không thi đấu (-1 : -1) chờ duyệt', 'Unplayed after the max day → Not played (-1 : -1) submitted for approval') + '\n' +
+        '• ' + arL('Vòng chưa có link thread: không post nhưng vẫn tính là đã nhắc', 'Rounds without a thread link: not posted but counted as reminded') + '\n\n' +
+        (cf.hook ? arL('Hiện có ', 'Due now: ') + due + arL(' vòng cần nhắc.', ' round(s).') : '⚠️ ' + arL('Chưa có Slack webhook (tab ⚙️ Setting) → chưa gửi được nhắc nhở.', 'No Slack webhook (⚙️ Setting tab) → reminders cannot be posted yet.'))
+      : arL('TẮT nhắc tự động hằng ngày cho ', 'Turn OFF daily reminders for ') + sn + '?\n\n' +
+        arL('Giải này sẽ ngừng tự nhắc Slack hằng ngày và ngừng tự gửi Không thi đấu. Vẫn gửi tay được bằng 📣 / ▶️.',
+          'This season\'s daily Slack reminders and automatic Not played stop. You can still post by hand with 📣 / ▶️.'))) return;
+    ss.autoRemind = Object.assign({}, ss.autoRemind, { on: on });
+    saveAll();
+    toast('🔔 ' + sn + ': ' + (on ? 'ON' : 'OFF'));
     arRender();
-    if(on) setTimeout(arTick, 500);
+    if(on){ arFfDay = ''; setTimeout(arTick, 500); }
     return;
   }
   var hb = t.closest('[data-ar-hook-edit],[data-ar-hook-cancel],[data-ar-hook-save]');
@@ -633,7 +682,7 @@ function arClick(e){
   if(b1){
     var sid = b1.getAttribute('data-ar-sid'), rd = b1.getAttribute('data-ar-round');
     var x = arRounds(sid).filter(function(r){ return r.round === rd; })[0];
-    if(!x || !x.hook || !(x.pending.length || x.tagged.length)) return;
+    if(!x || !x.hook || !x.ts || !(x.pending.length || x.tagged.length)) return;
     x.level = x.pending.length ? x.level || 'normal' : 'np';
     if(!confirm(arL('Gửi nhắc nhở này lên Slack?', 'Post this reminder to Slack?') + '\n\n' + arMessage(x, x.level))) return;
     arSendUi([x], b1);
@@ -644,7 +693,8 @@ function arClick(e){
     var jobs = arJobs();
     if(!jobs.length){ toast(arL('Không có vòng nào cần nhắc', 'Nothing to remind')); return; }
     if(!confirm(arL('Gửi nhắc nhở ngay (không tính vào lượt tự động hằng ngày)?', 'Send reminders now (does not count as the daily auto run)?') + '\n\n' +
-      jobs.map(function(x){ return '• ' + (x.s.name || x.sid) + ' · ' + x.round + ' → ' + AR_LV[x.level] + ' (' + x.pending.length + (x.tagged.length ? ' + ' + x.tagged.length + ' ⛔' : '') + ')'; }).join('\n'))) return;
+      jobs.map(function(x){ return '• ' + (x.s.name || x.sid) + ' · ' + x.round + ' → ' + AR_LV[x.level] + ' (' + x.pending.length + (x.tagged.length ? ' + ' + x.tagged.length + ' ⛔' : '') + ')' +
+        (x.ts ? '' : arL(' — chưa có link thread: bỏ qua', ' — no thread link: skipped')); }).join('\n'))) return;
     arSendUi(jobs, run);
   }
 }
@@ -672,7 +722,7 @@ function arSaveRound(sid, rd, x){
     var off = v ? arDays(arToday(), v) : 0;
     if(Math.abs(off) > 60) warn.push(arL('Ngày ', 'The date ') + arFmtDate(v) + arL(' cách hôm nay ', ' is ') + Math.abs(off) + arL(' ngày — có nhập nhầm năm/tháng?', ' days from today — wrong year/month?'));
   });
-  if(max && max !== x.max && max < arToday() && x.np.length && arCfg().on)
+  if(max && max !== x.max && max < arToday() && x.np.length && arRemOn(s))
     warn.push(arL('Ngày tối đa ', 'The max day ') + arFmtDate(max) + arL(' đã qua → ', ' has passed → ') + x.np.length + arL(' trận chưa đá sẽ được gửi Không thi đấu (-1 : -1) lên chờ duyệt ngay.', ' unplayed match(es) will be submitted as Not played (-1 : -1) for approval right away.'));
   if(ts) (typeof amSeasonIds === 'function' ? amSeasonIds() : Object.keys(state.seasons || {})).forEach(function(id){
     var rm = (state.seasons[id] || {}).remind || {};
@@ -701,6 +751,7 @@ function arSaveRound(sid, rd, x){
 function arInput(e){
   var t = e.target;
   if(!t || !t.getAttribute) return;
+  if(typeof apInput === 'function' && apInput(e)) return;
   if(t.hasAttribute('data-ar-hook-in')){ if(arHookEdit != null) arHookEdit = t.value; return; }
   var sf = t.getAttribute('data-ar-f');
   if(sf){ if(arSetEdit) arSetEdit[sf] = t.value; return; }
@@ -728,7 +779,7 @@ function arSaveHook(){
   if(v && !AR_HOOK_RE.test(v)){ alert(arL('Webhook phải có dạng https://hooks.slack.com/services/…', 'Webhook must look like https://hooks.slack.com/services/…')); return false; }
   if(v !== oldHook){
     if(oldHook && !confirm(v ? arL('Thay webhook Slack đang dùng bằng webhook mới?', 'Replace the current Slack webhook?')
-      : arL('Xoá webhook Slack? Auto Remind sẽ không gửi được nữa.', 'Remove the Slack webhook? Auto Remind will stop posting.'))) return false;
+      : arL('Xoá webhook Slack? Auto sẽ không gửi được nữa (trừ khi bot có secret SLACK_WEBHOOK).', 'Remove the Slack webhook? Auto will stop posting (unless the bot has the SLACK_WEBHOOK secret).'))) return false;
     arSetCfg({ hook: arEnc(v) });
     toast('💾 ' + arL('Đã lưu webhook', 'Webhook saved'));
   }
@@ -767,7 +818,8 @@ function arSaveSettings(){
   line('⛔ ' + arL('Không thi đấu', 'Not played'), mdTxt(cfg.md), mdTxt(md));
   if(!ch.length){ arSetEdit = null; return true; }
   // Rounds with an automatic max day that would already be past it.
-  if(md != null && md !== cfg.md && cfg.on) (typeof amSeasonIds === 'function' ? amSeasonIds() : []).forEach(function(sid){
+  if(md != null && md !== cfg.md) (typeof amSeasonIds === 'function' ? amSeasonIds() : []).forEach(function(sid){
+    if(!arRemOn(state.seasons[sid])) return;
     arRounds(sid).forEach(function(x){
       if(!x.maxSet && x.date && x.np.length && arAddDays(x.date, md) < today && !(x.max && x.max < today))
         hit.push('• ' + (x.s.name || sid) + ' · ' + x.round + ' (' + x.np.length + ')');
@@ -777,7 +829,7 @@ function arSaveSettings(){
   if(!(lv.n <= lv.h && lv.h <= lv.u)) warn.push(arL('Mức nhắc nên tăng dần: Normal ≤ High ≤ Urgent.', 'Levels should increase: Normal ≤ High ≤ Urgent.'));
   if(hit.length) warn.push(arL('Các vòng sau đã qua ngày tối đa mới → trận chưa đá sẽ được gửi Không thi đấu (-1 : -1) lên chờ duyệt ngay:',
     'These rounds are past the new max day → their unplayed matches will be submitted as Not played (-1 : -1) for approval right away:') + '\n' + hit.join('\n'));
-  if(!confirm(arL('Lưu thay đổi cài đặt Auto Remind?', 'Save the Auto Remind settings?') + '\n\n' + ch.join('\n') +
+  if(!confirm(arL('Lưu thay đổi cài đặt Remind?', 'Save the Remind settings?') + '\n\n' + ch.join('\n') +
     (warn.length ? '\n\n⚠️ ' + warn.join('\n⚠️ ') : ''))) return false;
   arSetCfg({ time: time, lang: lang, lv: lv, md: md });
   if(hit.length) setTimeout(arForfeit, 300);
@@ -786,21 +838,43 @@ function arSaveSettings(){
   return true;
 }
 
+// 🤖 Auto = its own page like the 📊 Dashboard (body.page-auto hides the season view; arDlg = <main id="autoPage">).
 function openAutoRemind(){
-  if(!arCan() || typeof smDialog !== 'function') return;
+  var host = document.getElementById('autoPage');
+  if(!arCan() || !host) return;
   arEdit = {};
   arHookEdit = null;
   arSetEdit = null;
-  var dlg = smDialog('<div class="no-i18n ar-body">' + arBodyHtml() + '</div>', arClick);
-  dlg.classList.add('ar-dialog');
-  dlg.addEventListener('change', arChange);
-  dlg.addEventListener('input', arInput);
-  arDlg = dlg;
+  if(typeof apReset === 'function') apReset();
+  document.querySelectorAll('dialog[open]').forEach(function(d){ try { d.close(); } catch(e){} });
+  if(typeof closeStatsPage === 'function') closeStatsPage(true);
+  if(arDlg !== host){
+    host.addEventListener('click', arClick);
+    host.addEventListener('change', arChange);
+    host.addEventListener('input', arInput);
+    arDlg = host;
+  }
+  host.hidden = false;
+  document.body.classList.add('page-auto');
+  if(typeof pesSeasonSelSync === 'function') pesSeasonSelSync();
+  arRender();
+  window.scrollTo(0, 0);
   arLoadDay();
+}
+// noSync: the caller refreshes the season UI itself (seasonSel change → refreshAll).
+function closeAutoPage(noSync){
+  var host = document.getElementById('autoPage'), was = document.body.classList.contains('page-auto');
+  if(host){ host.hidden = true; host.innerHTML = ''; }
+  document.body.classList.remove('page-auto');
+  if(was && !noSync && typeof pesSeasonSelSync === 'function') pesSeasonSelSync();
 }
 
 document.addEventListener('click', function(e){
-  if(e.target && e.target.closest && e.target.closest('#btnAutoRemind')) openAutoRemind();
+  var b = e.target && e.target.closest && e.target.closest('#btnAutoRemind');
+  if(!b) return;
+  var det = b.closest('details');
+  if(det) det.open = false;
+  openAutoRemind();
 });
 
 // Button label on load / after cloud pulls; daily check 20 s after load, then every minute.

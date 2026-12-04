@@ -34,8 +34,8 @@ var PES_PERMS = [
     viT: 'Xuất text + ảnh vòng đấu (Slack)', enT: 'Export round text + image (Slack)' },
   { id: 'cards',   icon: '🃏', vi: 'Thẻ cầu thủ',   en: 'Player cards',
     viT: 'Đặt thẻ sự nghiệp mặc định, ảnh thẻ, mẫu thẻ chung', enT: 'Set default career cards, card photos, global card style' },
-  { id: 'remind',  icon: '🔔', vi: 'Auto Remind',   en: 'Auto Remind',
-    viT: 'Cài đặt & gửi nhắc lịch thi đấu lên Slack (ngày thi đấu, webhook, mức nhắc)', enT: 'Configure & send Slack match reminders (match days, webhooks, levels)' }
+  { id: 'remind',  icon: '🤖', vi: 'Auto',   en: 'Auto',
+    viT: 'Cài đặt & gửi Slack tự động: nhắc lịch, post vòng, PesNews (ngày thi đấu, webhook, mức nhắc)', enT: 'Configure & send Slack automation: reminders, round posts, PesNews (match days, webhook, levels)' }
 ];
 // Permissions that write data (only these may unlock / use the cloud token).
 var PERM_WRITE = ['edit', 'score', 'approve', 'cards', 'remind'];

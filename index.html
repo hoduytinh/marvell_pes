@@ -58,7 +58,7 @@
     <div class="container header-bar">
       <div class="brand">
         <span id="leagueLogo" class="logo" title="Logo giải"></span>
-        <h1><span id="brandName" class="no-i18n">Marvell Pes Club</span> <span id="seasonTitle" class="muted"></span><span id="dashTitle" class="muted dash-title">— 📊 Dashboard</span></h1>
+        <h1><span id="brandName" class="no-i18n">Marvell Pes Club</span> <span id="seasonTitle" class="muted"></span><span id="dashTitle" class="muted dash-title">— 📊 Dashboard</span><span id="autoTitle" class="muted auto-title no-i18n">— 🤖 Auto</span></h1>
       </div>
       <div class="right header-actions">
   <span id="customLinks"></span>
@@ -115,7 +115,7 @@
   <!-- Thống kê (mọi người): mở trang thống kê toàn hệ thống -->
   <button id="btnStatsPage" class="ghost">📊 Dashboard</button>
   <button id="btnAdminFixtures" class="ghost hidden" data-perm="score submit" title="Tất cả trận chờ nhập kết quả của các giải chưa khóa">📝 Nhập kết quả</button>
-  <button id="btnAutoRemind" class="ghost hidden no-i18n" data-perm="remind">🔔 Auto Remind</button>
+  <button id="btnAutoRemind" class="ghost hidden no-i18n" data-perm="remind">🤖 Auto</button>
 
   <span id="cloudSyncStatus" class="hidden" data-perm="edit score approve cards remind" title="Trạng thái đồng bộ" style="font-size:12px;padding:4px 8px;border-radius:4px;background:var(--card);border:1px solid var(--border);color:var(--muted);white-space:nowrap;">☁️ —</span>
   <button id="btnAdmin" class="ghost">🔑 <span>Đăng nhập</span></button>
@@ -268,6 +268,9 @@
 
   <!-- Stats page (features/career.js): replaces the season view while open -->
   <main id="statsPage" class="container stats-page" hidden></main>
+
+  <!-- 🤖 Auto page (features/auto-remind.js + auto-post.js): replaces the season view while open -->
+  <main id="autoPage" class="container auto-page no-i18n" hidden></main>
 
   <dialog id="teamDialog">
     <form method="dialog">
@@ -513,6 +516,7 @@
       load('assets/js/features/result-submit.js');
       load('assets/js/features/season-meta.js');
       load('assets/js/features/auto-remind.js');
+      load('assets/js/features/auto-post.js');
       load('assets/js/features/pes-ranking.js');
       load('assets/js/features/ko-games.js');
       load('assets/js/features/player-links.js');
