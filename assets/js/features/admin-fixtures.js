@@ -45,8 +45,8 @@ function amSeasonHtml(sid){
     groups = allGroups.filter(function(g){ return byRound[g].some(function(m){ return !m.res; }); });
     if(amNextOnly) groups = groups.slice(0, 1);
     else {
-      // Rounds already started (≥1 score) but not finished; none → the next round to play.
-      var live = groups.filter(function(g){ return byRound[g].some(function(m){ return m.res; }); });
+      // Rounds already started (≥1 score, Slack thread or match day reached) but not finished; none → the next round to play.
+      var live = groups.filter(function(g){ return byRound[g].some(function(m){ return m.res; }) || (pesRdMd(s, g) || {}).on; });
       groups = live.length ? live : groups.slice(0, 1);
     }
   }
@@ -55,26 +55,28 @@ function amSeasonHtml(sid){
     '<option value="*"' + (sel === '*' ? ' selected' : '') + '>' + escapeHtml(crL('Tất cả các vòng', 'All rounds')) + '</option>' +
     allGroups.map(function(g){
       var n = byRound[g].length, d = byRound[g].filter(function(m){ return m.res; }).length;
-      return '<option value="' + escapeHtml(String(g)) + '"' + (sel === String(g) ? ' selected' : '') + '>' + pesRoundStatus(d, n).icon + ' ' + escapeHtml(String(g)) + ' (' + d + '/' + n + ')</option>';
+      var md = pesRdMd(s, g);
+      return '<option value="' + escapeHtml(String(g)) + '"' + (sel === String(g) ? ' selected' : '') + '>' + pesRoundStatus(d, n, md).icon + ' ' + escapeHtml(String(g)) + ' (' + d + '/' + n + ')' + (md && md.dm ? ' · 📅 ' + md.dm : '') + '</option>';
     }).join('') + '</select></label></div>';
   var teams = s.teams || [], played = all.length - pending.length;
   var pct = all.length ? Math.round(played * 100 / all.length) : 0;
   var openTitle = escapeHtml(crL('Mở trận này trong giải', 'Open this match in its season'));
   var rows = groups.map(function(g){
-    var left = byRound[g].filter(function(m){ return !m.res; }).length, rst = pesRoundStatus(byRound[g].length - left, byRound[g].length);
-    return '<div class="am-round"><div class="am-round-h" title="' + escapeHtml(rst.title) + '">' + rst.icon + ' ' + escapeHtml(g) + ' <small>' + (byRound[g].length - left) + '/' + byRound[g].length + '</small></div>' +
+    var md = pesRdMd(s, g), left = byRound[g].filter(function(m){ return !m.res; }).length, rst = pesRoundStatus(byRound[g].length - left, byRound[g].length, md);
+    return '<div class="am-round"><div class="am-round-h" title="' + escapeHtml(rst.title) + '">' + rst.icon + ' ' + escapeHtml(g) + ' <small>' + (byRound[g].length - left) + '/' + byRound[g].length + '</small>' +
+      (typeof pesRoundMdHtml === 'function' && md ? ' ' + pesRoundMdHtml(md) : '') + '</div>' +
       byRound[g].map(function(m){
         var h = teams[m.home] || ('#' + (m.home + 1)), a = teams[m.away] || ('#' + (m.away + 1));
         // Player submissions (features/result-submit.js): {cls, lock, hg, ag, acts, line}
         var x = typeof rsAmRow === 'function' ? rsAmRow(sid, s, m) : null;
         var vh = m.res ? m.res.hg : x && x.hg != null ? x.hg : '', va = m.res ? m.res.ag : x && x.ag != null ? x.ag : '';
-        var dis = x && x.lock ? ' disabled' : '';
-        return '<div class="am-row' + (m.res ? ' done' : '') + (x && x.cls ? ' ' + x.cls : '') + '" data-am-sid="' + escapeHtml(sid) + '" data-am-key="' + escapeHtml(m.key) + '" data-am-t="' + escapeHtml((h + ' ' + a).toLowerCase()) + '">' +
+        var dis = x && x.lock ? ' disabled' : '', mn = ' min="' + (pesNpKey(m.key) ? PES_NP : 0) + '"';
+        return '<div class="am-row' + (m.res ? ' done' : '') + (m.res && (m.res.hg < 0 || m.res.ag < 0) ? ' am-np" title="🚫 ' + escapeHtml(crL('-1 = Không thi đấu', '-1 = Not played')) : '') + (x && x.cls ? ' ' + x.cls : '') + '" data-am-sid="' + escapeHtml(sid) + '" data-am-key="' + escapeHtml(m.key) + '" data-am-t="' + escapeHtml((h + ' ' + a).toLowerCase()) + '">' +
           '<span class="am-stage">' + (m.stage !== g ? escapeHtml(m.stage) : '') + '</span>' +
           '<span class="am-team am-h no-i18n">' + escapeHtml(h) + '</span>' +
-          '<input type="number" min="0" inputmode="numeric" class="am-in am-hg" value="' + vh + '"' + dis + '>' +
+          '<input type="number"' + mn + ' inputmode="numeric" class="am-in am-hg" value="' + vh + '"' + dis + '>' +
           '<span class="am-dash">-</span>' +
-          '<input type="number" min="0" inputmode="numeric" class="am-in am-ag" value="' + va + '"' + dis + '>' +
+          '<input type="number"' + mn + ' inputmode="numeric" class="am-in am-ag" value="' + va + '"' + dis + '>' +
           '<span class="am-team am-a no-i18n">' + escapeHtml(a) + '</span>' +
           '<span class="am-acts">' + (x && x.acts ? x.acts : '') + '<button type="button" class="am-open" data-am-open title="' + openTitle + '">↗</button></span>' +
           (x && x.line ? x.line : '') + '</div>';
@@ -231,7 +233,7 @@ function amRowSel(sid, key){
 }
 function amNum(inp){
   var v = parseInt(inp.value, 10);
-  return inp.value === '' || isNaN(v) ? null : Math.max(0, v);
+  return inp.value === '' || isNaN(v) ? null : Math.max(inp.min === String(PES_NP) ? PES_NP : 0, v);
 }
 function amRowCommit(row){
   if(amBusy || !row || !canScoreUser()) return;

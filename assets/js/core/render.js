@@ -176,6 +176,8 @@ $('seasonTitle').textContent='— '+s.name+' (LEAGUE)';
       try { if(typeof careerSeasonFinishes === 'function' && careerSeasonFinishes(s)) return 'done'; } catch(e){}
       var res = s.results || {};
       for(var k in res){ var r = res[k]; if(r && !r.bye && r.hg != null && r.hg !== '') return 'live'; }
+      // A round with a Slack thread / reached match day (Auto Remind) also makes the season live.
+      if(typeof pesRoundMd === 'function') for(var rd in (s.remind || {})){ if(pesRoundMd(s, rd).on) return 'live'; }
       return 'idle';
     }
 

@@ -1,12 +1,17 @@
 // Marvell PES Club - modes/league.js (split from app.js; shared global scope, load order set in index.html)
     // Status icon of a round in the round picker (league + chess-swiss): finished / in progress / not started.
-    function pesRoundStatus(done, total){
+    // md = pesRoundMd (Auto Remind match day / Slack thread): md.on also makes a round without scores current.
+    function pesRoundStatus(done, total, md){
       var L = typeof crL === 'function' ? crL : function(v){ return v; };
-      var t = ' (' + done + '/' + total + ')';
+      var t = ' (' + done + '/' + total + ')' + (md && md.date ? ' · 📅 ' + md.date.split('-').reverse().join('/') : '') + (md && md.thread ? ' · 💬 Slack' : '');
       if(total && done >= total) return { icon: '✅', cls: 'rs-done', title: L('Đã xong', 'Finished') + t };
-      if(done > 0) return { icon: '⏳', cls: 'rs-live', title: L('Đang diễn ra', 'In progress') + t };
+      if(done > 0 || (md && md.on)) return { icon: '⏳', cls: 'rs-live', title: L('Đang diễn ra', 'In progress') + t };
       return { icon: '⚪', cls: 'rs-todo', title: L('Chưa diễn ra', 'Not started') + t };
     }
+    function pesRdMd(s, round){ return typeof pesRoundMd === 'function' ? pesRoundMd(s, round) : null; }
+    function pesRdMdAppend(el, s, round){ if(typeof pesRoundMdAppend === 'function') pesRoundMdAppend(el, s, round); }
+    // Match of the current season with a -1 : -1 ("Không thi đấu") submission awaiting approval → counts as played.
+    function pesRdNp(key){ return typeof arNpSub === 'function' && !!arNpSub(state.current, key); }
     function generateFixtures(teamCount){
       var n=teamCount; var hasBye=n%2===1; if(hasBye) n+=1;
       var idxs=Array.from({length:n},function(_,i){return i});
@@ -37,11 +42,10 @@
           var hg=Number(res.hg),ag=Number(res.ag); if(!isFinite(hg)||!isFinite(ag)) continue;
           var hIdx=ms[m].home,aIdx=ms[m].away; var h=rows[hIdx],a=rows[aIdx];
           var countHome=(mode!=='away'),countAway=(mode!=='home');
-          if(countHome){h.P++;h.GF+=hg;h.GA+=ag}
-          if(countAway){a.P++;a.GF+=ag;a.GA+=hg}
-          if(hg>ag){ if(countHome){h.W++;h.Pts+=3;h.form.push('W')} if(countAway){a.L++;a.form.push('L')} }
-          else if(hg<ag){ if(countAway){a.W++;a.Pts+=3;a.form.push('W')} if(countHome){h.L++;h.form.push('L')} }
-          else { if(countHome){h.D++;h.Pts++;h.form.push('D')} if(countAway){a.D++;a.Pts++;a.form.push('D')} }
+          if(countHome){h.P++;h.GF+=pesGoals(hg);h.GA+=pesGoals(ag)}
+          if(countAway){a.P++;a.GF+=pesGoals(ag);a.GA+=pesGoals(hg)}
+          if(countHome){var oh=pesOutcome(hg,ag); h[oh]++; h.Pts+=pesPts(hg,ag); h.form.push(oh)}
+          if(countAway){var oa=pesOutcome(ag,hg); a[oa]++; a.Pts+=pesPts(ag,hg); a.form.push(oa)}
         }
       }
       rows.forEach(function(rr){rr.GD=rr.GF-rr.GA});
@@ -97,7 +101,7 @@ function computeRanksTimeline(s){
     }
 
     function teamPerMatch(s,idx){
-      var P=0,GF=0,GA=0; for(var r=0;r<s.rounds.length;r++){ var ms=s.rounds[r]; for(var m=0;m<ms.length;m++){ var key=r+'-'+m,res=s.results[key]; if(!res) continue; var hi=ms[m].home,ai=ms[m].away; if(hi===idx){P++;GF+=+res.hg;GA+=+res.ag} else if(ai===idx){P++;GF+=+res.ag;GA+=+res.hg} } } return {P:P,GF:GF,GA:GA,avgGF: P?GF/P:1.2,avgGA:P?GA/P:1.2} }
+      var P=0,GF=0,GA=0; for(var r=0;r<s.rounds.length;r++){ var ms=s.rounds[r]; for(var m=0;m<ms.length;m++){ var key=r+'-'+m,res=s.results[key]; if(!res) continue; var hi=ms[m].home,ai=ms[m].away; if(hi===idx){P++;GF+=pesGoals(res.hg);GA+=pesGoals(res.ag)} else if(ai===idx){P++;GF+=pesGoals(res.ag);GA+=pesGoals(res.hg)} } } return {P:P,GF:GF,GA:GA,avgGF: P?GF/P:1.2,avgGA:P?GA/P:1.2} }
     function pois(l,k){ if(k<0) return 0; var e=Math.exp(-l); var p=e; for(var i=1;i<=k;i++){ p*=l/i } return p }
     
 
@@ -119,7 +123,7 @@ function matchProbs(s, hi, ai){
   if (sum > 0){ pH /= sum; pD /= sum; pA /= sum; }
   return { home: pH, draw: pD, away: pA };
 }
-function fullFormSeq(s,teamIdx){ var out=[]; for(var r=0;r<s.rounds.length;r++){ var ms=s.rounds[r]; for(var m=0;m<ms.length;m++){ var key=r+'-'+m,res=s.results[key]; if(!res) continue; var home=ms[m].home,away=ms[m].away; if(home===teamIdx){out.push(res.hg>res.ag?'W':(res.hg<res.ag?'L':'D'))} else if(away===teamIdx){out.push(res.ag>res.hg?'W':(res.ag<res.hg?'L':'D'))} } } return out }
+function fullFormSeq(s,teamIdx){ var out=[]; for(var r=0;r<s.rounds.length;r++){ var ms=s.rounds[r]; for(var m=0;m<ms.length;m++){ var key=r+'-'+m,res=s.results[key]; if(!res) continue; var home=ms[m].home,away=ms[m].away; if(home===teamIdx){out.push(pesOutcome(res.hg,res.ag))} else if(away===teamIdx){out.push(pesOutcome(res.ag,res.hg))} } } return out }
 
     function renderFormCells(seq){
   if(!seq||!seq.length) return '<span class="muted">—</span>';
@@ -406,8 +410,9 @@ function renderFixtures(roundIdx){
           // Don't check any by default
           
           var span = document.createElement('span');
-          var rst = pesRoundStatus(s.rounds[i].filter(function(m, mi){ var r = s.results[i + '-' + mi]; return r && r.hg != null && r.ag != null; }).length, s.rounds[i].length);
-          span.textContent = rst.icon + ' V' + (i + 1);
+          var md = pesRdMd(s, 'V' + (i + 1));
+          var rst = pesRoundStatus(s.rounds[i].filter(function(m, mi){ var r = s.results[i + '-' + mi]; return (r && r.hg != null && r.ag != null) || pesRdNp(i + '-' + mi); }).length, s.rounds[i].length, md);
+          span.textContent = rst.icon + ' V' + (i + 1) + (md && md.dm ? ' · ' + md.dm : '');
           span.style.fontSize = '12px';
           label.className = rst.cls;
           label.title = rst.title;
@@ -454,10 +459,19 @@ function renderFixtures(roundIdx){
         return;
       }
 
+      var mdShown = {};
       list.forEach(function(item){
         var ri=item.r, idx=item.idx, m=item.m; var key=ri+'-'+idx; var res=s.results[key]||{}; 
         if(showOnlyDone && (res.hg==null||res.ag==null)) return;
         if(showOnlyPending && (res.hg!=null&&res.ag!=null)) return;
+        // Round header with the match day / Slack thread (Auto Remind) before the round's first shown match
+        if(!mdShown[ri]){
+          mdShown[ri] = 1;
+          var rh = document.createElement('div'); rh.className = 'fixture-rd-head';
+          rh.textContent = 'V' + (ri + 1);
+          pesRdMdAppend(rh, s, 'V' + (ri + 1));
+          if(rh.children.length) fixturesDiv.appendChild(rh);
+        }
         var el=document.createElement('div'); el.className='fixture'; el.setAttribute('data-key',key);
         var vhg=(res.hg==null?'':res.hg), vag=(res.ag==null?'':res.ag);
         var pred=(typeof pesMatchPrediction==='function')?pesMatchPrediction(s,m.home,m.away):null;
@@ -487,9 +501,9 @@ el.innerHTML = `
       : '<span class="fixture-logo" style="background:'+(s.teamColors[m.home]||'#1b2550')+'; width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); display: inline-block;"></span>'}
     <span class="no-i18n">${escapeHtml(s.teams[m.home])}</span>
   </div>
-  <input class="scoreH" type="number" min="0" value="${vhg}"/>
+  <input class="scoreH" type="number" min="-1" value="${vhg}"/>
   <div style="text-align:center">–</div>
-  <input class="scoreA" type="number" min="0" value="${vag}"/>
+  <input class="scoreA" type="number" min="-1" value="${vag}"/>
   <div class="teamCell right${awayClass}">
     <span class="no-i18n">${escapeHtml(s.teams[m.away])}</span>
     ${(s.teamLogos && s.teamLogos[m.away])
@@ -526,8 +540,8 @@ el.innerHTML = `
             // Do not re-render, just return
             return;
           }
-          var hg=(h.value==='')?null:Math.max(0,parseInt(h.value,10));
-          var ag=(a.value==='')?null:Math.max(0,parseInt(a.value,10));
+          var hg=(h.value==='')?null:pesScore(h.value,key);
+          var ag=(a.value==='')?null:pesScore(a.value,key);
           if(hg==null||ag==null){
             delete s.results[key];
           } else {

@@ -32,6 +32,16 @@ function escapeHtml(v){
     function toast(msg){var t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(function(){t.classList.remove('show')},1400)}
     function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
 
+    // Score -1 = "Không thi đấu" (not played / forfeit). Counts as played, adds no goals, and the -1
+    // side never gets points: -1 : -1 → both lose (0 pts), -1 : n → the other side wins.
+    // Allowed only in matches that can end in a draw (league, tournament groups, chess-swiss).
+    var PES_NP = -1;
+    function pesNpKey(key){ return /^(\d+-\d+|group-.+|cswiss-\d+-\d+)$/.test(String(key || '')); }
+    function pesScore(v, key){ v = parseInt(v, 10); return isNaN(v) ? null : Math.max(key == null || pesNpKey(key) ? PES_NP : 0, v); }
+    function pesGoals(v){ v = +v; return v > 0 ? v : 0; }
+    function pesOutcome(gf, ga){ gf = +gf; ga = +ga; return gf < 0 ? 'L' : ga < 0 ? 'W' : gf > ga ? 'W' : gf < ga ? 'L' : 'D'; }
+    function pesPts(gf, ga, win){ var o = pesOutcome(gf, ga); return o === 'W' ? (win == null ? 3 : win) : o === 'D' ? 1 : 0; }
+
     // Helper function to calculate max team name width
     function getMaxTeamNameWidth(teamNames) {
       if (!teamNames || !teamNames.length) return 150; // Default fallback

@@ -109,19 +109,12 @@
           
           if(homeRow && awayRow) {
             homeRow.P++; awayRow.P++;
-            homeRow.GF += result.hg; homeRow.GA += result.ag;
-            awayRow.GF += result.ag; awayRow.GA += result.hg;
+            homeRow.GF += pesGoals(result.hg); homeRow.GA += pesGoals(result.ag);
+            awayRow.GF += pesGoals(result.ag); awayRow.GA += pesGoals(result.hg);
             
-            if(result.hg > result.ag) {
-              homeRow.W++; homeRow.Pts += 3;
-              awayRow.L++;
-            } else if(result.hg < result.ag) {
-              awayRow.W++; awayRow.Pts += 3;
-              homeRow.L++;
-            } else {
-              homeRow.D++; homeRow.Pts += 1;
-              awayRow.D++; awayRow.Pts += 1;
-            }
+            // -1 = not played (util.js pesOutcome): -1 : -1 → both lose, 0 pts.
+            homeRow[pesOutcome(result.hg, result.ag)]++; homeRow.Pts += pesPts(result.hg, result.ag);
+            awayRow[pesOutcome(result.ag, result.hg)]++; awayRow.Pts += pesPts(result.ag, result.hg);
             
             homeRow.GD = homeRow.GF - homeRow.GA;
             awayRow.GD = awayRow.GF - awayRow.GA;
@@ -182,11 +175,11 @@
             var a = tiedRows[i], b = tiedRows[j];
             var pairResults = getGroupPairResults(season, group, groupName, a.idx, b.idx);
             pairResults.forEach(function(m) {
-              stats[a.idx].GF += m.gfA; stats[a.idx].GD += (m.gfA - m.gaA);
-              stats[b.idx].GF += m.gaA; stats[b.idx].GD += (m.gaA - m.gfA);
-              if(m.gfA > m.gaA) { stats[a.idx].Pts += 3; }
-              else if(m.gfA < m.gaA) { stats[b.idx].Pts += 3; }
-              else { stats[a.idx].Pts += 1; stats[b.idx].Pts += 1; }
+              var ga = pesGoals(m.gfA), gb = pesGoals(m.gaA);
+              stats[a.idx].GF += ga; stats[a.idx].GD += (ga - gb);
+              stats[b.idx].GF += gb; stats[b.idx].GD += (gb - ga);
+              stats[a.idx].Pts += pesPts(m.gfA, m.gaA);
+              stats[b.idx].Pts += pesPts(m.gaA, m.gfA);
             });
           }
         }
@@ -698,19 +691,11 @@
             
             if(homeRow && awayRow) {
               homeRow.P++; awayRow.P++;
-              homeRow.GF += result.hg; homeRow.GA += result.ag;
-              awayRow.GF += result.ag; awayRow.GA += result.hg;
+              homeRow.GF += pesGoals(result.hg); homeRow.GA += pesGoals(result.ag);
+              awayRow.GF += pesGoals(result.ag); awayRow.GA += pesGoals(result.hg);
               
-              if(result.hg > result.ag) {
-                homeRow.W++; homeRow.Pts += 3;
-                awayRow.L++;
-              } else if(result.hg < result.ag) {
-                awayRow.W++; awayRow.Pts += 3;
-                homeRow.L++;
-              } else {
-                homeRow.D++; homeRow.Pts += 1;
-                awayRow.D++; awayRow.Pts += 1;
-              }
+              homeRow[pesOutcome(result.hg, result.ag)]++; homeRow.Pts += pesPts(result.hg, result.ag);
+              awayRow[pesOutcome(result.ag, result.hg)]++; awayRow.Pts += pesPts(result.ag, result.hg);
               
               homeRow.GD = homeRow.GF - homeRow.GA;
               awayRow.GD = awayRow.GF - awayRow.GA;
@@ -980,7 +965,8 @@
         for(var i = 0; i < totalGroupRounds; i++) {
           var opt = document.createElement('option');
           opt.value = 'group-' + i;
-          opt.textContent = 'Group Stage - Round ' + (i + 1);
+          var md = pesRdMd(s, 'Vòng bảng · L' + (i + 1));
+          opt.textContent = (md && md.on ? '⏳ ' : '') + 'Group Stage - Round ' + (i + 1) + (md && md.dm ? ' · 📅 ' + md.dm : '');
           roundSel.appendChild(opt);
         }
       }
@@ -1052,6 +1038,7 @@
         
         var groupTitle = document.createElement('h4');
         groupTitle.textContent = 'Group ' + groupName + ' - Round ' + (roundNumber + 1);
+        pesRdMdAppend(groupTitle, s, 'Vòng bảng · L' + (roundNumber + 1));
         groupTitle.style.cssText = 'margin: 0 0 15px 0; color: var(--accent); font-size: 14px; font-weight: 600;';
         groupDiv.appendChild(groupTitle);
         
@@ -1163,8 +1150,8 @@
       var homeScore = document.createElement('input');
       homeScore.className = 'scoreH';
       homeScore.type = 'number';
-      homeScore.min = '0';
-      homeScore.value = vhg;
+      homeScore.min = '-1';
+      homeScore.defaultValue = vhg;
       homeScore.style.cssText = 'width: 50px; height: 32px; text-align: center; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); font-size: 14px; font-weight: bold;';
       
       // VS divider
@@ -1176,8 +1163,8 @@
       var awayScore = document.createElement('input');
       awayScore.className = 'scoreA';
       awayScore.type = 'number';
-      awayScore.min = '0';
-      awayScore.value = vag;
+      awayScore.min = '-1';
+      awayScore.defaultValue = vag;
       awayScore.style.cssText = 'width: 50px; height: 32px; text-align: center; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); font-size: 14px; font-weight: bold;';
       
       // Away team cell
@@ -1219,8 +1206,8 @@
           return;
         }
         
-        var hg = (h.value === '') ? null : Math.max(0, parseInt(h.value, 10));
-        var ag = (a.value === '') ? null : Math.max(0, parseInt(a.value, 10));
+        var hg = (h.value === '') ? null : pesScore(h.value, key);
+        var ag = (a.value === '') ? null : pesScore(a.value, key);
         
         if(hg == null || ag == null) {
           delete s.results[key];
@@ -1489,6 +1476,10 @@
         var roundTitle = document.createElement('h4');
         roundTitle.className = 'cup-round-title' + (isFinalStage(roundIdx) ? ' final' : '');
         roundTitle.textContent = kb.stageNames[roundIdx] || ('Round ' + (roundIdx + 1));
+        // Same round label as collectSeasonMatches (team-matches.js) → Auto Remind match day / Slack thread
+        var mdLbl = kb.stageNames[roundIdx] || ('Vòng ' + (roundIdx + 1));
+        if(KP === 'knockoutB-' && !/serie b/i.test(mdLbl)) mdLbl = 'Serie B · ' + mdLbl;
+        pesRdMdAppend(roundTitle, s, mdLbl);
         roundDiv.appendChild(roundTitle);
         
         round.forEach(function(match, matchIdx) {

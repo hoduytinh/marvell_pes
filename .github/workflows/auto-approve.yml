@@ -1,0 +1,38 @@
+name: Auto approve submissions
+
+# Saves results submitted by users with the 🤖 "Tự duyệt kết quả gửi" (autosub) permission.
+# See .github/scripts/auto-approve.js for the rules.
+on:
+  schedule:
+    - cron: '*/5 * * * *'   # GitHub may start scheduled runs a few minutes late
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (only list, do not save)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-approve
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Approve
+        run: node .github/scripts/auto-approve.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}

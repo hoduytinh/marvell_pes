@@ -65,6 +65,7 @@ function careerTimeline(st){
     try { list = collectSeasonMatches(s); } catch(e){ return; }
     list.forEach(function(m){
       if(!m.res || m.rest != null || !isFinite(m.res.hg) || !isFinite(m.res.ag)) return;
+      if(m.res.hg < 0 || m.res.ag < 0) return; // -1 = not played (forfeit): no Elo / records / H2H
       var h = careerName(s.teams[m.home]), a = careerName(s.teams[m.away]);
       if(!h || !a || h === a || /^bye$/i.test(h) || /^bye$/i.test(a)) return;
       var base = { sid: sid, season: s.name || '', mode: s.mode || 'league', po: crIsPlayoff(s), stage: m.stage, key: m.key, home: h, away: a };
@@ -440,7 +441,7 @@ function streakPush(acc, r){
   Object.keys(c).forEach(function(k){ if(c[k] > acc.best[k]) acc.best[k] = c[k]; });
 }
 
-function careerResult(gf, ga){ return gf > ga ? 'W' : (gf < ga ? 'L' : 'D'); }
+function careerResult(gf, ga){ return pesOutcome(gf, ga); }
 
 function teamCareer(cd, name){
   var list = [], bySeason = {}, sOrder = [], opp = {}, acc = streakAcc();

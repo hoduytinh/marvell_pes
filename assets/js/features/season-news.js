@@ -91,8 +91,8 @@ function snData(s){
   var W3 = mode === 'chess-swiss' ? 2 : 3;
   played.forEach(function(m){
     var h = T[m.home], a = T[m.away], hg = m.res.hg, ag = m.res.ag;
-    if(!m.ko){ h.Pts += hg > ag ? W3 : (hg === ag ? 1 : 0); a.Pts += ag > hg ? W3 : (hg === ag ? 1 : 0); }
-    if(hg === ag) return;
+    if(!m.ko){ h.Pts += pesPts(hg, ag, W3); a.Pts += pesPts(ag, hg, W3); }
+    if(hg === ag || hg < 0 || ag < 0) return;
     var lo = hg > ag ? a : h, wi = hg > ag ? h : a;
     if(m.ko && !/hạng 3|3rd/i.test(m.stage)){
       lo.koL++; lo.koBy = { t: wi, m: m };

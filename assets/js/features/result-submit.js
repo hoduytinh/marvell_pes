@@ -3,7 +3,8 @@
 // that has no result yet ONCE: it is stored in Firebase RTDB (the rules forbid overwriting a slot)
 // and only becomes a real result when an admin/mod approves it (committed through amCommit).
 // "Cho gửi lại" bumps season.subRej[key], which points the match at a fresh (empty) slot.
-// Firebase layout: submissions/<system>/<seasonId>/<matchKey>~<n> = { hg, ag, by, ts }
+// Firebase layout: submissions/<system>/<seasonId>/<matchKey>~<n> = { hg, ag, by, ts [, ff] }
+// ff = max day of an Auto Remind "Không thi đấu" submission (-1 : -1, auto-remind.js arForfeit).
 
 var RS_FB = 'https://pes-chat-box-default-rtdb.asia-southeast1.firebasedatabase.app';
 var RS_SUBS = {};   // last fetched tree { sid: { slot: sub } }
@@ -16,6 +17,14 @@ function rsBase(){ return RS_FB + '/submissions/' + rsFbKey(PES_SYSTEM_ID); }
 function rsSlot(s, key){ return rsFbKey(key) + '~' + (+((s && s.subRej) || {})[key] || 0); }
 function rsActive(){ return !!authSession() && hasAnyPerm(['score', 'submit']); }
 function rsScoreOk(v){ return typeof v === 'number' && v >= 0 && v <= 99 && Math.floor(v) === v; }
+// Stored submission: 0-99, or -1 ("Không thi đấu") on matches that allow it (util.js pesNpKey).
+function rsSubOk(sub, key){
+  var ok = function(v){ return rsScoreOk(v) || (v === PES_NP && pesNpKey(key)); };
+  return ok(sub.hg) && ok(sub.ag);
+}
+function rsScoreTxt(sub){
+  return sub.hg < 0 || sub.ag < 0 ? '🚫 ' + sub.hg + ' : ' + sub.ag + ' (' + rsL('Không thi đấu', 'Not played') + ')' : sub.hg + '-' + sub.ag;
+}
 function rsHasResult(s, key){
   var r = s && s.results && s.results[key];
   return !!(r && (r.bye || (r.hg != null && r.ag != null && r.hg !== '' && r.ag !== '')));
@@ -26,7 +35,7 @@ function rsPending(sid, key){
   var s = state.seasons && state.seasons[sid];
   if(!s || rsHasResult(s, key)) return null;
   var sub = (RS_SUBS[rsFbKey(sid)] || {})[rsSlot(s, key)];
-  return sub && rsScoreOk(sub.hg) && rsScoreOk(sub.ag) ? sub : null;
+  return sub && rsSubOk(sub, key) ? sub : null;
 }
 function rsCanSend(sid, key){
   var s = state.seasons && state.seasons[sid];
@@ -67,8 +76,10 @@ function rsFetch(){
   });
 }
 
-function rsSend(sid, key, hg, ag){
-  var s = state.seasons[sid], a = authSession();
+// extra (optional): { by, ff } → sender label / Auto Remind forfeit marker.
+function rsSend(sid, key, hg, ag, extra){
+  var s = state.seasons[sid], a = authSession() || {}, body = { hg: hg, ag: ag, by: (extra && extra.by) || a.u, ts: { '.sv': 'timestamp' } };
+  if(extra && extra.ff) body.ff = extra.ff;
   var url = rsBase() + '/' + encodeURIComponent(rsFbKey(sid)) + '/' + encodeURIComponent(rsSlot(s, key)) + '.json';
   var denied = rsL('Không gửi được: trận này đã có người gửi, hoặc Firebase chưa bật quyền "submissions".',
     'Not sent: someone already submitted this match, or Firebase "submissions" rules are missing.');
@@ -78,7 +89,7 @@ function rsSend(sid, key, hg, ag){
     return r.json();
   }).then(function(cur){
     if(cur) throw new Error(rsL('Trận này đã có người gửi kết quả.', 'This match already has a submitted result.'));
-    return fetch(url, { method: 'PUT', body: JSON.stringify({ hg: hg, ag: ag, by: a.u, ts: { '.sv': 'timestamp' } }) });
+    return fetch(url, { method: 'PUT', body: JSON.stringify(body) });
   }).then(function(r){
     if(r.status === 401 || r.status === 403) throw new Error(denied);
     if(!r.ok) throw new Error('HTTP ' + r.status);
@@ -87,10 +98,12 @@ function rsSend(sid, key, hg, ag){
 }
 
 // ---------- Review (admin / mod) ----------
-// Rounds of a season that already have ≥1 score ("rounds in progress").
-function rsStartedRounds(ms){
+// Rounds of a season in progress: ≥1 score, or a Slack thread / match day reached (Auto Remind, pesRoundMd).
+function rsStartedRounds(ms, s){
   var started = {};
-  ms.forEach(function(m){ if(m.rest == null && m.res) started[m.round] = 1; });
+  ms.forEach(function(m){
+    if(m.rest == null && !started[m.round] && (m.res || (typeof pesRdMd === 'function' && (pesRdMd(s, m.round) || {}).on))) started[m.round] = 1;
+  });
   return started;
 }
 
@@ -105,8 +118,16 @@ function rsSetAuto(on){
   rsRefreshUi(); // show the new state right away (rsFetch only re-renders when the submissions change)
   if(on) rsFetch();
 }
+// Sender of `sub` holds the 🤖 'autosub' permission in this system (registry systems.json): the GitHub
+// Actions bot (.github/scripts/auto-approve.js) saves it; an approver's open browser commits it right away.
+function rsAutoSender(sub){
+  if(!sub || sub.ff || typeof pesRegistry === 'undefined' || !pesRegistry) return false;
+  var u = (pesRegistry.users || []).filter(function(x){ return x.u === sub.by; })[0];
+  return !!u && userPerms(u).indexOf('autosub') !== -1 && (u.role === 'admin' || (u.systems || []).indexOf(PES_SYSTEM_ID) !== -1);
+}
 function rsAutoRun(){
-  if(!rsAutoOn() || RS_STATE !== 'ok' || !canApproveResults() || amBusy) return 0;
+  var all = rsAutoOn();
+  if(RS_STATE !== 'ok' || !canApproveResults() || amBusy) return 0;
   var ae = document.activeElement;
   if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return 0; // never disturb typing, retry on the next fetch
   if(document.querySelector('dialog[open]')) return 0;
@@ -115,11 +136,11 @@ function rsAutoRun(){
     var s = state.seasons[sid], ms;
     if(!RS_SUBS[rsFbKey(sid)] || !rsCanReview(sid)) return;
     try { ms = collectSeasonMatches(s).filter(function(m){ return m.rest == null; }); } catch(e){ return; }
-    var started = rsStartedRounds(ms);
+    var started = rsStartedRounds(ms, s);
     ms.forEach(function(m){
       if(m.res || !started[m.round]) return;
       var sub = rsPending(sid, m.key);
-      if(sub && amCommit(sid, m.key, sub.hg, sub.ag)) n++;
+      if(sub && (all || rsAutoSender(sub)) && amCommit(sid, m.key, sub.hg, sub.ag)) n++;
     });
   });
   if(n) toast(rsL('🤖 Tự động duyệt ' + n + ' kết quả', '🤖 Auto-approved ' + n + ' result(s)'));
@@ -137,8 +158,8 @@ function rsApprove(sid, key){
 function rsReject(sid, key){
   var s = state.seasons[sid], sub = rsPending(sid, key);
   if(!sub || !rsCanReview(sid)) return;
-  if(!confirm(rsL('Bỏ kết quả ' + sub.hg + '-' + sub.ag + ' do ' + sub.by + ' gửi và cho phép gửi lại trận này?',
-    'Discard the ' + sub.hg + '-' + sub.ag + ' result sent by ' + sub.by + ' and let this match be submitted again?'))) return;
+  if(!confirm(rsL('Bỏ kết quả ' + rsScoreTxt(sub) + ' do ' + sub.by + ' gửi và cho phép gửi lại trận này?',
+    'Discard the ' + rsScoreTxt(sub) + ' result sent by ' + sub.by + ' and let this match be submitted again?'))) return;
   if(!s.subRej || typeof s.subRej !== 'object') s.subRej = {};
   s.subRej[key] = (+s.subRej[key] || 0) + 1;
   saveAll();
@@ -161,8 +182,10 @@ function rsReviewBtns(sid, key){
 // Submitted scores are shown only to approvers (accounts may be shared, so not even to the sender).
 function rsSeeScore(){ return canApproveResults(); }
 function rsBadge(sub){
-  if(!rsSeeScore(sub)) return '<span class="rs-badge">🔒 ' + rsL('Đã có kết quả gửi lên, chờ duyệt', 'A result was submitted, awaiting approval') + '</span>';
-  return '<span class="rs-badge">📨 ' + rsL('Chờ duyệt', 'Awaiting approval') + ' <b class="no-i18n">' + sub.hg + '-' + sub.ag + '</b></span>' +
+  if(!rsSeeScore(sub)) return '<span class="rs-badge">' + (rsAutoSender(sub)
+    ? '🤖 ' + rsL('Đã gửi, sẽ tự lên hệ thống khi vòng đang đá (vài phút)', 'Submitted, saved automatically once the round is in progress (a few minutes)')
+    : '🔒 ' + rsL('Đã có kết quả gửi lên, chờ duyệt', 'A result was submitted, awaiting approval')) + '</span>';
+  return '<span class="rs-badge">📨 ' + rsL('Chờ duyệt', 'Awaiting approval') + ' <b class="no-i18n">' + rsScoreTxt(sub) + '</b></span>' +
     '<span class="rs-by muted no-i18n">' + escapeHtml(String(sub.by || '?')) + (sub.ts ? ' · ' + rsWhen(sub.ts) : '') + '</span>';
 }
 function rsLineHtml(sid, key, sub){ return '<div class="rs-line">' + rsBadge(sub) + rsReviewBtns(sid, key) + '</div>'; }
@@ -193,14 +216,14 @@ function rsPanelHtml(){
     if(!subs) return;
     var ms, started;
     try { ms = collectSeasonMatches(s); } catch(e){ return; }
-    started = rsStartedRounds(ms);
+    started = rsStartedRounds(ms, s);
     ms.forEach(function(m){
       var sub = m.res ? null : rsPending(sid, m.key);
       if(!sub || !rev) return;
       var t = rsTeams(s, m);
       items.push({ ts: +sub.ts || 0, live: !!started[m.round], html: '<div class="rs-item">' +
         '<span class="rs-where"><b class="no-i18n">' + escapeHtml(s.name || sid) + '</b> · ' + escapeHtml(String(m.stage)) + '</span>' +
-        '<span class="rs-match"><span class="no-i18n">' + escapeHtml(t[0]) + '</span> <b class="no-i18n">' + sub.hg + '-' + sub.ag + '</b> <span class="no-i18n">' + escapeHtml(t[1]) + '</span></span>' +
+        '<span class="rs-match"><span class="no-i18n">' + escapeHtml(t[0]) + '</span> <b class="no-i18n">' + rsScoreTxt(sub) + '</b> <span class="no-i18n">' + escapeHtml(t[1]) + '</span></span>' +
         '<span class="rs-by muted no-i18n">' + escapeHtml(String(sub.by || '?')) + (sub.ts ? ' · ' + rsWhen(sub.ts) : '') + '</span>' +
         '<span class="rs-acts">' + rsReviewBtns(sid, m.key) +
         '<button type="button" class="am-open" data-rs-goto data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(m.key) + '" title="' + escapeHtml(rsL('Mở trận này trong giải', 'Open this match in its season')) + '">↗</button></span></div>' });
@@ -325,8 +348,11 @@ function rsOpenDialog(sid, key){
     '<span class="am-dash">-</span>' +
     '<input type="number" min="0" max="99" inputmode="numeric" class="rs-a">' +
     '<span class="rs-t no-i18n">' + escapeHtml(t[1]) + '</span></div>' +
-    '<div class="rs-warn">⚠️ ' + rsL('Mỗi trận chỉ gửi được 1 lần và KHÔNG sửa được. Kết quả chỉ được lưu khi admin/mod duyệt.',
-      'Each match can be submitted ONCE and cannot be edited. The result is saved only after an admin/mod approves it.') + '</div>' +
+    '<div class="rs-warn">⚠️ ' + (hasPerm('autosub')
+      ? rsL('Mỗi trận chỉ gửi được 1 lần và KHÔNG sửa được. 🤖 Tài khoản của bạn được tự duyệt: kết quả của vòng đang đá sẽ tự lên hệ thống sau vài phút (trận knock-out vẫn chờ duyệt).',
+        'Each match can be submitted ONCE and cannot be edited. 🤖 Your account is auto-approved: results of rounds in progress are saved within a few minutes (knock-out matches still wait for approval).')
+      : rsL('Mỗi trận chỉ gửi được 1 lần và KHÔNG sửa được. Kết quả chỉ được lưu khi admin/mod duyệt.',
+        'Each match can be submitted ONCE and cannot be edited. The result is saved only after an admin/mod approves it.')) + '</div>' +
     '<div class="kg-warn rs-err"></div>' +
     '<div class="kg-actions"><button type="button" class="ghost" data-rs-act="cancel">' + rsL('Hủy', 'Cancel') + '</button>' +
     '<button type="button" class="rs-hot" data-rs-act="send">📨 ' + rsL('Gửi', 'Send') + '</button></div></div>';
@@ -351,7 +377,8 @@ function rsDialogSend(){
   err.textContent = '';
   rsSend(cur.sid, cur.key, hg, ag).then(function(){
     dlg.close();
-    toast(rsL('📨 Đã gửi, chờ admin/mod duyệt', '📨 Sent, awaiting approval'));
+    toast(hasPerm('autosub') ? rsL('🤖 Đã gửi, kết quả sẽ tự lên hệ thống sau vài phút', '🤖 Sent, it will be saved automatically within a few minutes')
+      : rsL('📨 Đã gửi, chờ admin/mod duyệt', '📨 Sent, awaiting approval'));
   }).catch(function(e){
     err.textContent = String(e.message || e);
     rsFetch();

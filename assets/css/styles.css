@@ -646,8 +646,18 @@ button.ar-toggle.on{border-color:#22c55e;color:#22c55e;background:rgba(34,197,94
 .ar-grid .ar-wide input{flex:1}
 .ar-num{width:60px}
 .ar-help{font-size:12px;margin:4px 0 10px}
-.ar-season{margin:10px 0}
-.ar-sname{font-weight:700;margin-bottom:4px}
+.ar-grid .ar-hookbox{display:flex;align-items:center;gap:6px}
+.ar-grid .ar-hookbox button{padding:2px 8px;min-height:0}
+.ar-grid .ar-hookbox input:disabled{opacity:1;background:transparent;border-color:transparent;color:inherit;cursor:default}
+.ar-grid .ar-hookbox.ar-editing{background:rgba(250,204,21,.12);border-radius:8px;padding:2px 6px}
+.ar-grid.ar-setbox input:disabled,.ar-grid.ar-setbox select:disabled{opacity:1;background:transparent;border-color:transparent;color:inherit;cursor:default;-webkit-appearance:none;appearance:none}
+.ar-grid.ar-setbox.ar-editing{background:rgba(250,204,21,.12);border-radius:8px;padding:4px 8px}
+.ar-grid .ar-setact{display:flex;gap:6px;margin-left:auto}
+.ar-grid .ar-setact button{padding:2px 8px;min-height:0}
+.ar-season{margin:10px 0;border:1px solid var(--border);border-radius:8px;padding:4px 8px}
+.ar-sname{font-weight:700;padding:4px 0;cursor:pointer;user-select:none}
+.ar-sname small{font-weight:400;margin-left:4px}
+.ar-season[open]>.ar-sname{margin-bottom:4px}
 .ar-scroll{overflow-x:auto}
 .ar-table{width:100%;border-collapse:collapse;font-size:13px}
 .ar-table th,.ar-table td{padding:4px 6px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
@@ -657,11 +667,25 @@ button.ar-toggle.on{border-color:#22c55e;color:#22c55e;background:rgba(34,197,94
 .ar-table tr.ar-live td{background:rgba(34,197,94,.08)}
 .ar-table tr.ar-todo td{opacity:.75}
 .ar-table button{padding:2px 8px;min-height:0}
+.ar-table td.ar-act button+button{margin-left:4px}
+.ar-table input:disabled{opacity:1;background:transparent;border-color:transparent;color:inherit;cursor:default}
+.ar-table tr.ar-editing td{background:rgba(250,204,21,.12)}
+.ar-table input.ar-auto,.ar-table input.ar-auto:disabled{font-style:italic;color:var(--muted)}
+.rd-md{margin-left:6px;font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap}
+.rd-md a{color:var(--accent);text-decoration:none}
+.rd-md a:hover{text-decoration:underline}
+.fixture-rd-head{margin:10px 0 2px;padding:2px 4px;font-size:13px;font-weight:700;color:var(--accent)}
+.fixture-rd-head:first-child{margin-top:0}
+.cup-round-title .rd-md{font-size:11px}
 .ar-lv{display:inline-block;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid currentColor}
 .ar-lv-normal{color:#3b82f6}
 .ar-lv-high{color:#f59e0b}
 .ar-lv-urgent{color:#ef4444}
 .ar-lv-off{color:var(--muted);font-weight:400}
+.ar-lv-np{color:#a855f7;background:rgba(168,85,247,.12)}
+/* -1 = Không thi đấu (not played / forfeit) */
+.am-row.am-np{border-color:#a855f7;background:rgba(168,85,247,.10)}
+input.scoreH[value="-1"],input.scoreA[value="-1"],.am-row input.am-in[value="-1"]{color:#a855f7;font-weight:800}
 .rs-item{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 8px;border:1px solid #f59e0b;border-radius:8px;background:var(--card);font-size:13px}
 .rs-where{font-size:12px;color:var(--muted)}
 .rs-match{font-weight:600}

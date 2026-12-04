@@ -105,8 +105,8 @@ function estimatePredScoreSeasonRanked(s, m){
       for (var k=0;k<ms.length;k++){
         var key=r+'-'+k, res=s.results[key]; if(!res) continue;
         var mm=ms[k];
-        if (mm.home===idx){ sum+=+res.hg; n++; }
-        else if (mm.away===idx){ sum+=+res.ag; n++; }
+        if (mm.home===idx){ sum+=pesGoals(res.hg); n++; }
+        else if (mm.away===idx){ sum+=pesGoals(res.ag); n++; }
       }
     }
     return n? (sum/n) : 1.0;
@@ -118,8 +118,8 @@ function estimatePredScoreSeasonRanked(s, m){
       for (var k=0;k<ms.length;k++){
         var key=r+'-'+k, res=s.results[key]; if(!res) continue;
         var mm=ms[k];
-        if (mm.home===idx){ sum+=+res.ag; n++; }
-        else if (mm.away===idx){ sum+=+res.hg; n++; }
+        if (mm.home===idx){ sum+=pesGoals(res.ag); n++; }
+        else if (mm.away===idx){ sum+=pesGoals(res.hg); n++; }
       }
     }
     return n? (sum/n) : 1.0;

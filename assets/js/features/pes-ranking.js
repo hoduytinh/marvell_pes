@@ -56,9 +56,9 @@ function prSeasonRecord(s){
       if(!isFinite(hg) || !isFinite(ag)) return;
       [[m.home, hg, ag], [m.away, ag, hg]].forEach(function(x){
         var r = rec[x[0]] || (rec[x[0]] = { Pts: 0, GD: 0, GF: 0 });
-        r.Pts += x[1] > x[2] ? 3 : (x[1] === x[2] ? 1 : 0);
-        r.GD += x[1] - x[2];
-        r.GF += x[1];
+        r.Pts += pesPts(x[1], x[2]);
+        r.GD += pesGoals(x[1]) - pesGoals(x[2]);
+        r.GF += pesGoals(x[1]);
       });
     });
   } catch(e){}

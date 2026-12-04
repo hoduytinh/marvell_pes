@@ -140,7 +140,7 @@ function teamMatches(s, teamIdx, all){
     if(x.res){
       m.hg = x.res.hg; m.ag = x.res.ag;
       m.gf = isHome ? m.hg : m.ag; m.ga = isHome ? m.ag : m.hg;
-      m.r = m.gf > m.ga ? 'W' : (m.gf < m.ga ? 'L' : 'D');
+      m.r = pesOutcome(m.gf, m.ga);
     }
     return m;
   });

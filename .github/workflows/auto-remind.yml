@@ -1,0 +1,42 @@
+name: Auto remind (Slack)
+
+# 🔔 Auto Remind without anyone opening the site: hourly check, posts once a day after the
+# "Gửi sau" time set in the app (Normal / High once per round, Urgent every day) and submits
+# "Không thi đấu" (-1 : -1, awaiting approval) past the max day. See .github/scripts/auto-remind.js.
+on:
+  schedule:
+    - cron: '7 * * * *'   # every hour (UTC); GitHub may start scheduled runs a few minutes late
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (only list the reminders, post / save nothing)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-remind
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github
+            assets/js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Remind
+        run: node .github/scripts/auto-remind.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}

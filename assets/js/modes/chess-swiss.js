@@ -50,10 +50,10 @@ function chessSwissStats(s, uptoRoundExclusive){
       }
       var H = stats[h], A = stats[a];
       H.P++; A.P++;
-      H.GF += res.hg; H.GA += res.ag; A.GF += res.ag; A.GA += res.hg;
-      if(res.hg > res.ag){ H.W++; H.Pts += 2; A.L++; }
-      else if(res.ag > res.hg){ A.W++; A.Pts += 2; H.L++; }
-      else { H.D++; A.D++; H.Pts++; A.Pts++; }
+      H.GF += pesGoals(res.hg); H.GA += pesGoals(res.ag); A.GF += pesGoals(res.ag); A.GA += pesGoals(res.hg);
+      // -1 = not played (util.js): -1 : -1 → both lose, 0 pts.
+      H[pesOutcome(res.hg, res.ag)]++; H.Pts += pesPts(res.hg, res.ag, 2);
+      A[pesOutcome(res.ag, res.hg)]++; A.Pts += pesPts(res.ag, res.hg, 2);
     });
   }
   stats.forEach(function(st){ st.GD = st.GF - st.GA; });
@@ -207,6 +207,7 @@ function buildChessSwissRoundDiv(s, roundIdx, filters){
   var roundTitle = document.createElement('h4');
   roundTitle.className = 'cup-round-title';
   roundTitle.textContent = 'Vòng ' + (roundIdx + 1);
+  pesRdMdAppend(roundTitle, s, 'V' + (roundIdx + 1));
   roundDiv.appendChild(roundTitle);
 
   // Admin toolbar (regenerate / random-all) — single row above the matches
@@ -340,9 +341,9 @@ function buildChessSwissRoundDiv(s, roundIdx, filters){
       predHtml = '<div class="predScore"></div>';
     } else {
       scoreCellsHtml =
-        '<input class="scoreH" type="number" min="0" value="' + vhg + '"/>' +
+        '<input class="scoreH" type="number" min="-1" value="' + vhg + '"/>' +
         '<div style="text-align:center">–</div>' +
-        '<input class="scoreA" type="number" min="0" value="' + vag + '"/>';
+        '<input class="scoreA" type="number" min="-1" value="' + vag + '"/>';
       var probStr = '', predStr = '';
       var pct = function(x){ return Math.round(x * 100); };
       var sp = (typeof pesMatchPrediction === 'function') ? pesMatchPrediction(s, homeIdx, awayIdx) : null;
@@ -396,8 +397,8 @@ function buildChessSwissRoundDiv(s, roundIdx, filters){
         if(hv === '' && av === ''){
           delete s.results[key];
         } else {
-          var hg = clamp(parseInt(hv,10)||0,0,99);
-          var ag = clamp(parseInt(av,10)||0,0,99);
+          var hg = clamp(parseInt(hv,10)||0,PES_NP,99);
+          var ag = clamp(parseInt(av,10)||0,PES_NP,99);
           s.results[key] = { hg: hg, ag: ag };
         }
         // Clear all subsequent rounds (pairings depend on this result)
@@ -454,8 +455,9 @@ function renderChessSwissFixtures(s){
       if(selectedRounds.indexOf(i) !== -1) checkbox.checked = true;
       var span = document.createElement('span');
       var csm = (cs.rounds[i] && cs.rounds[i].matches) || [];
-      var rst = pesRoundStatus(csm.filter(function(_, mi){ return !!s.results['cswiss-' + i + '-' + mi]; }).length, csm.length);
-      span.textContent = rst.icon + ' V' + (i + 1);
+      var md = pesRdMd(s, 'V' + (i + 1));
+      var rst = pesRoundStatus(csm.filter(function(_, mi){ return !!s.results['cswiss-' + i + '-' + mi] || pesRdNp('cswiss-' + i + '-' + mi); }).length, csm.length, md);
+      span.textContent = rst.icon + ' V' + (i + 1) + (md && md.dm ? ' · ' + md.dm : '');
       span.style.fontSize = '12px';
       label.className = rst.cls;
       label.title = rst.title;

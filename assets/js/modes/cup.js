@@ -161,6 +161,7 @@ function renderCupBracket(s, customHost){
     roundTitle.className = 'cup-round-title' + 
       (s.cup.stageNames[roundIdx] === 'Chung kết' ? ' final' : '');
     roundTitle.textContent = s.cup.stageNames[roundIdx] || ('Vòng ' + (roundIdx + 1));
+    pesRdMdAppend(roundTitle, s, roundTitle.textContent);
     roundDiv.appendChild(roundTitle);
     
     round.forEach(function(match, matchIdx){

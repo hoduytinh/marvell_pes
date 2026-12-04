@@ -945,16 +945,46 @@
         var newInput = teamDialog.querySelector('#newTeamInput');
 
         // Slack member ID per player (state.slackIds) → Auto Remind mentions.
-        teamDialog.addEventListener('change', function(e) {
+        // Saved while typing (debounced) + on change/Enter; inline status (toasts are hidden behind modal dialogs).
+        function slackStatus(inp, ok, msg) {
+          var st = inp.nextElementSibling && inp.nextElementSibling.classList.contains('tml-slack-st') ? inp.nextElementSibling : null;
+          if(!st) { st = document.createElement('span'); st.className = 'tml-slack-st'; st.style.cssText = 'font-size: 12px; min-width: 18px;'; inp.parentNode.insertBefore(st, inp.nextSibling); }
+          st.textContent = ok ? '✔' : '⚠';
+          st.title = msg;
+          st.style.color = ok ? '#22c55e' : '#ef4444';
+          inp.style.borderColor = ok ? '' : '#ef4444';
+          inp.title = msg;
+        }
+        function saveSlackInput(inp) {
+          clearTimeout(inp._slackT);
+          var raw = inp.value.trim(), id = normSlackId(raw), name = inp.getAttribute('data-name');
+          if(raw && !id) { slackStatus(inp, false, 'Slack ID không hợp lệ — cần member ID dạng U01AB2CD3EF (Slack: Profile → ⋮ → Copy member ID)'); return; }
+          if(id !== slackIdOf(name)) { setSlackId(name, id); saveAll(); }
+          slackStatus(inp, true, id ? 'Đã lưu: ' + id : 'Đã xoá Slack ID');
+        }
+        teamDialog.addEventListener('input', function(e) {
           var inp = e.target;
           if(!inp || !inp.classList || !inp.classList.contains('tml-slack')) return;
-          var raw = inp.value.trim(), id = normSlackId(raw);
-          if(raw && !id) { toast('⚠️ Slack ID không hợp lệ (ví dụ U01AB2CD3EF)'); inp.value = slackIdOf(inp.getAttribute('data-name')); return; }
-          setSlackId(inp.getAttribute('data-name'), id);
-          saveAll();
-          inp.value = id;
-          toast('💾 Slack ID: ' + (id || '—'));
+          clearTimeout(inp._slackT);
+          inp._slackT = setTimeout(function() { saveSlackInput(inp); }, 600);
         });
+        teamDialog.addEventListener('change', function(e) {
+          var inp = e.target;
+          if(inp && inp.classList && inp.classList.contains('tml-slack')) saveSlackInput(inp);
+        });
+        teamDialog.addEventListener('keydown', function(e) {
+          var inp = e.target;
+          if(e.key === 'Enter' && inp && inp.classList && inp.classList.contains('tml-slack')) { e.preventDefault(); saveSlackInput(inp); }
+        });
+        teamDialog.addEventListener('close', function() {
+          [].forEach.call(teamDialog.querySelectorAll('.tml-slack'), function(inp) { if(inp._slackT) saveSlackInput(inp); });
+        });
+        if(typeof CloudSync !== 'undefined' && !CloudSync.canPush()) {
+          var warn = document.createElement('div');
+          warn.style.cssText = 'color: #f59e0b; font-size: 12px; margin-top: 6px;';
+          warn.textContent = '⚠️ Phiên này chưa đồng bộ cloud — Slack ID / thay đổi sẽ không được lưu lên server (đăng nhập tài khoản có quyền ghi + bật Sync).';
+          teamDialog.querySelector('h3').after(warn);
+        }
         
         if(addBtn && newInput) {
           addBtn.addEventListener('click', function() {

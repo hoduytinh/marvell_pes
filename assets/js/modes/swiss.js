@@ -167,6 +167,7 @@ function renderSwissBracket(s) {
     } else {
       roundTitle.textContent = 'Swiss Round ' + round.roundNumber;
     }
+    pesRdMdAppend(roundTitle, s, round.isPrePlayoff ? 'Play-in' : 'Swiss V' + (swiss.rounds[0] && swiss.rounds[0].isPrePlayoff ? roundIdx : roundIdx + 1));
     roundDiv.appendChild(roundTitle);
 
     // Admin-only: Regenerate pairings button for this Swiss round
@@ -830,6 +831,7 @@ function renderSwissPlayoffBracket(s, playoffBracket, container) {
     roundTitle.className = 'cup-round-title' + 
       (playoffBracket.stageNames[roundIdx] === 'Chung kết' ? ' final' : '');
     roundTitle.textContent = playoffBracket.stageNames[roundIdx] || ('Vòng ' + (roundIdx + 1));
+    pesRdMdAppend(roundTitle, s, 'Playoff · ' + roundTitle.textContent);
     roundDiv.appendChild(roundTitle);
     
     round.forEach(function(match, matchIdx) {
