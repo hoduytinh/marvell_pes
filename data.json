@@ -21104,6 +21104,10 @@
           "date": "2026-12-01",
           "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796094740779439"
         }
+      },
+      "autoNews": {
+        "n": 1,
+        "k": 2
       }
     },
     "scsml9z1": {
@@ -22274,6 +22278,10 @@
           "date": "2026-11-26",
           "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1795664222215219"
         }
+      },
+      "autoNews": {
+        "n": 1,
+        "k": 2
       }
     },
     "shmtqys4": {
@@ -25583,6 +25591,10 @@
           "date": "2026-12-02",
           "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796200802705999"
         }
+      },
+      "autoNews": {
+        "n": 1,
+        "k": 2
       }
     }
   },
