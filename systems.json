@@ -63,7 +63,8 @@
       "hash": "Sy+tjfNW5WhxK2jlMSZZX5JNErlw6PcMMZc7O4JvGnM=",
       "iter": 150000,
       "perms": [
-        "submit"
+        "submit",
+        "autosub"
       ]
     }
   ],
