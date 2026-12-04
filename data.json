@@ -20487,6 +20487,10 @@
         "7-3": {
           "hg": 2,
           "ag": 0
+        },
+        "5-0": {
+          "hg": 3,
+          "ag": 1
         }
       },
       "rounds": [
@@ -21085,8 +21089,16 @@
       },
       "remind": {
         "V6": {
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796357557577179",
-          "date": "2026-12-01"
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1795695130624899",
+          "date": "2026-11-26"
+        },
+        "V8": {
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796200273389389",
+          "date": "2026-12-02"
+        },
+        "V7": {
+          "date": "2026-12-01",
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796094740779439"
         }
       }
     },
@@ -22248,6 +22260,16 @@
       "rankPts": {
         "max": 13,
         "min": 1
+      },
+      "remind": {
+        "V7": {
+          "date": "2026-12-01",
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796093885652569"
+        },
+        "V6": {
+          "date": "2026-11-26",
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1795664222215219"
+        }
       }
     },
     "shmtqys4": {
@@ -25551,7 +25573,13 @@
       },
       "groupStandings": {},
       "knockoutBracket": null,
-      "tournamentPhase": "group"
+      "tournamentPhase": "group",
+      "remind": {
+        "Vòng bảng · L3": {
+          "date": "2026-12-02",
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796200802705999"
+        }
+      }
     }
   },
   "current": "s4fvc53z",
@@ -27983,6 +28011,46 @@
   },
   "rsAutoApprove": true,
   "autoRemind": {
-    "hook": "h1:SEhRTWJkR2F6bjNvZEozWVdrMzhTenBYL0xTSDJNUDJRQzBCL1AyVjg1N1ZTVC9zZWNpdnJlcy9tb2Mua2NhbHMuc2tvb2gvLzpzcHR0aA=="
+    "hook": "h1:SEhRTWJkR2F6bjNvZEozWVdrMzhTenBYL0xTSDJNUDJRQzBCL1AyVjg1N1ZTVC9zZWNpdnJlcy9tb2Mua2NhbHMuc2tvb2gvLzpzcHR0aA==",
+    "lv": {
+      "n": 3,
+      "h": 7,
+      "u": 9
+    },
+    "md": 10,
+    "on": true,
+    "last": "2026-12-04"
+  },
+  "slackIds": {
+    "tùng mai": "U03S5M8QY81",
+    "phong": "U039NMA28R4",
+    "phát cool": "U02HPD28UK0",
+    "đức": "WTALSPD45",
+    "linh": "WSX90PJ1Y",
+    "thái": "U0316D6GMTP",
+    "ngọcnnnn": "U03KCSQ6BS6",
+    "ngọct": "WT9KJA96U",
+    "ánh vip": "WT9RY7T0V",
+    "đạt cx": "U01DLSPFT8W",
+    "chính": "U091SMELKRS",
+    "dũng prô": "U03C6D08S2X",
+    "vcd": "U026CDTCQJ3",
+    "hpm": "U097XRH2C2W",
+    "hiển": "U079MKK93CK",
+    "hoàng": "U01AR8C2BKQ",
+    "hưng": "W019DRDRDCZ",
+    "huy2026": "U0BEX79M6BS",
+    "tâm": "U02BZHW1SQK",
+    "thiện": "U01A6TYHE59",
+    "tiến anh": "U07S5C8E2Q4",
+    "tĩnh tèo": "U03LLEL983X",
+    "toàn t10": "U03AHATB201",
+    "trí": "U07PF64DVM5",
+    "em kiên": "U073SB3LU79",
+    "truông": "WSZPWBWV7",
+    "nhựt 4m": "U09PNPJB6DN",
+    "tú": "U091ZP3PTV0",
+    "vi": "U048KTKEU14",
+    "vyyy": "U077B8ZJG91"
   }
 }
