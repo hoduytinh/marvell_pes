@@ -5528,8 +5528,8 @@
         "logos/Default.jpg",
         "logos/Default.jpg",
         "logos/Default.jpg",
-        "logos/Default.jpg",
-        "logos/Default.jpg",
+        "logos/France.jpg",
+        "logos/England.jpg",
         "logos/Default.jpg",
         "logos/Default.jpg",
         "logos/Default.jpg",
@@ -7730,13 +7730,13 @@
       },
       "tournamentPhase": "knockout",
       "has3rdPlace": true,
-      "locked": true,
       "kind": "official",
       "format": "single",
       "rankPts": {
         "max": 10,
         "min": 1
-      }
+      },
+      "locked": true
     },
     "sw572sy9": {
       "name": "2023 - Dual",
@@ -12296,7 +12296,7 @@
         "logos/Default.jpg",
         "logos/Default.jpg",
         "logos/Default.jpg",
-        "logos/Default.jpg"
+        "logos/Man_Utd.jpg"
       ],
       "results": {
         "cup-0-0": {
@@ -25586,7 +25586,7 @@
       }
     }
   },
-  "current": "scsml9z1",
+  "current": "s4fvc53z",
   "teamMasterList": [
     "Chính",
     "Duy Jj",
@@ -27739,14 +27739,14 @@
   },
   "cardProfiles": {
     "Tĩnh Tèo": {
-      "style": "toty",
+      "style": "arena",
       "tier": "",
       "label": "",
-      "zoom": 1,
-      "x": 5,
-      "y": 18,
-      "t": 1795662635222,
-      "img": "photos/cards/Tinh-Teo-mwulxgme.png"
+      "zoom": 1.02,
+      "x": 3,
+      "y": -1,
+      "t": 1796407086447,
+      "img": "photos/cards/Tinh-Teo-mx9aeb26.png"
     },
     "Phát Cool": {
       "style": "toty",
