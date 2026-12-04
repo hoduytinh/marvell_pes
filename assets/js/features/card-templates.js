@@ -10,6 +10,8 @@
 //  'adrenalyn' - Adrenalyn XL: grey striped geometric photo, white name panel, DEF / CLU / ATT / TOTAL boxes,
 //                position panel (tier flag, mini pitch, role) coloured by position.
 //  'ucl'       - Champions (Match Attax UCL): starball night photo, white info band, name bar.
+//  'arena'     - Stadium night: chrome octagon frame (tier-metal wedges), floodlights + pitch scene coloured by tier,
+//                photo filling the frame, see-through (blurred glass) rating / brand / stats panels on top.
 //  'back'      - common card back (same for everyone): navy field, PlayStation-button emblem and a
 //                hand-drawn "MARVELL PES CLUB" logotype (CE_GLYPH vector letters, no font).
 // Each drawer gets o = { card, tier, label (custom tier text), img, av, alpha, noAv (photo turned off),
@@ -808,6 +810,202 @@ function ceDrawUcl(ctx, o){
   ctx.fillStyle = ceGrad(ctx, 0, 454, 0, 492, T.base); ctx.fill();
   ctx.lineWidth = 1.2; ctx.strokeStyle = ceGrad(ctx, 26, 0, 298, 0, T.metal); ctx.stroke();
   ceText(ctx, String(card.name || '').toUpperCase(), W / 2, 480, { size: 20, fill: '#fff', ls: 1, max: 250, min: 9 });
+}
+
+// ---------------- 'arena' (stadium night: chrome octagon frame, floodlights, pitch, see-through info panels) ----------------
+// sky: night sky radial stops; glow: neon edge / light tone; blade: glass blade rgb; frame: chrome stops (gold accents = T.metal).
+var CE_ARENA = {
+  icon: { sky: ['#e3c4ff', '#9b4dff', '#4a0f8f', '#14032e'], glow: '#f0abfc', blade: [217, 120, 255],
+    frame: ['#ffffff', '#f3e8ff', '#a78bfa', '#fdf4ff', '#c4b5fd', '#f5d0fe'] },
+  gold: { sky: ['#a9d4ff', '#2f74e6', '#0c2f8f', '#03103d'], glow: '#4fb3ff', blade: [70, 150, 255],
+    frame: ['#ffffff', '#d6dde8', '#7f8ba0', '#f6f8fb', '#a9b3c4', '#eef1f6'] },
+  silver: { sky: ['#e6eef7', '#7f97b2', '#2f3f55', '#0b111b'], glow: '#d6ecff', blade: [185, 205, 230],
+    frame: ['#ffffff', '#e2e7ee', '#8a95a6', '#fafbfc', '#b5bfcc', '#f1f4f8'] },
+  bronze: { sky: ['#ffc9a0', '#d0682f', '#65260f', '#1e0a04'], glow: '#ff9a52', blade: [245, 150, 90],
+    frame: ['#fff1e4', '#e9b48a', '#9a5222', '#ffe0c4', '#c0703a', '#f6d2b4'] }
+};
+// Octagon frame with a dip in the middle of the top and bottom edges, d units inside the card edge.
+function ceArenaPath(ctx, d){
+  var W = CE_W, H = CE_H, c = 26 - d * 0.6, x0 = d, y0 = d, x1 = W - d, y1 = H - d, n = 7, a = 62 - d * 0.3, b = 48 - d * 0.3;
+  cePoly(ctx, [[x0 + c, y0], [W / 2 - a, y0], [W / 2 - b, y0 + n], [W / 2 + b, y0 + n], [W / 2 + a, y0], [x1 - c, y0], [x1, y0 + c],
+    [x1, y1 - c], [x1 - c, y1], [W / 2 + a, y1], [W / 2 + b, y1 - n], [W / 2 - b, y1 - n], [W / 2 - a, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]]);
+}
+function ceChamfer(ctx, x, y, w, h, c){ cePoly(ctx, [[x + c, y], [x + w, y], [x + w, y + h - c], [x + w - c, y + h], [x, y + h], [x, y + c]]); }
+// See-through panel: blurs what is under it (when the browser supports ctx.filter), then a light tinted glass.
+function ceGlass(ctx, path, P, y0, y1, a){
+  if('filter' in ctx){
+    var c = ctx.canvas, t = document.createElement('canvas');
+    t.width = c.width; t.height = c.height;
+    t.getContext('2d').drawImage(c, 0, 0);
+    ctx.save(); path(); ctx.clip();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = 'blur(' + Math.max(1, 3 * CE_K) + 'px)';
+    ctx.drawImage(t, 0, 0);
+    ctx.restore();
+  }
+  path(); ctx.fillStyle = ceHexA(P.sky[3], a); ctx.fill();
+  var g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, 'rgba(255,255,255,.24)'); g.addColorStop(0.45, 'rgba(255,255,255,.05)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  path(); ctx.fillStyle = g; ctx.fill();
+  path(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.stroke();
+}
+function ceDrawArena(ctx, o){
+  var W = CE_W, H = CE_H, card = o.card, T = ceTm(o.tier), P = CE_ARENA[o.tier] || CE_ARENA.gold, rnd = ceRng(card.name + '|arena');
+  var i, j, g, x, y, u, hy = 338;
+
+  // Card base + chrome frame with tier-metal corner wedges.
+  ceRRect(ctx, 0, 0, W, H, 14); ctx.fillStyle = ceGrad(ctx, 0, 0, 0, H, [P.sky[2], P.sky[3]]); ctx.fill();
+  ceArenaPath(ctx, 4);
+  ceShadow(ctx, P.glow, 12, 0); ctx.fillStyle = ceGrad(ctx, 0, 0, W, H, P.frame); ctx.fill(); ceNoShadow(ctx);
+  ctx.save();
+  ceArenaPath(ctx, 4); ctx.clip();
+  [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function(s){
+    ctx.save(); ctx.translate(s[0] > 0 ? 0 : W, s[1] > 0 ? 0 : H); ctx.scale(s[0], s[1]);
+    cePoly(ctx, [[0, 34], [34, 0], [52, 0], [0, 52]]); ctx.fillStyle = ceGrad(ctx, 0, 0, 52, 52, T.metal); ctx.fill();
+    cePoly(ctx, [[0, 70], [16, 54], [16, 96], [0, 112]]); ctx.fill();
+    ctx.restore();
+  });
+  ctx.restore();
+  ceArenaPath(ctx, 4); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.stroke();
+  ceArenaPath(ctx, 9); ctx.fillStyle = P.sky[3]; ctx.fill();
+
+  // Scene: night sky, stands with light rows, pitch, floodlights, glass blades, halftone, light streak.
+  ctx.save();
+  ceArenaPath(ctx, 10.5); ctx.clip();
+  g = ctx.createRadialGradient(W / 2, 200, 10, W / 2, 230, 360);
+  g.addColorStop(0, P.sky[0]); g.addColorStop(0.35, P.sky[1]); g.addColorStop(0.75, P.sky[2]); g.addColorStop(1, P.sky[3]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  g = ctx.createLinearGradient(0, 236, 0, hy);
+  g.addColorStop(0, ceHexA(P.sky[3], 0)); g.addColorStop(0.5, ceHexA(P.sky[3], 0.5)); g.addColorStop(1, ceHexA(P.sky[3], 0.8));
+  ctx.fillStyle = g; ctx.fillRect(0, 236, W, hy - 236);
+  for(i = 0; i < 260; i++){
+    ctx.globalAlpha = 0.08 + rnd() * 0.2; ctx.fillStyle = rnd() < 0.5 ? '#ffffff' : P.glow;
+    ctx.fillRect(10 + rnd() * 304, 282 + rnd() * 54, 1, 1);
+  }
+  for(j = 0; j < 2; j++) for(i = 0; i < 36; i++){
+    x = 12 + i * 8.6 + rnd() * 2; u = (x - W / 2) / (W / 2); y = 262 + j * 17 + 14 * (1 - u * u);
+    ctx.globalAlpha = 0.5 + rnd() * 0.5;
+    ceShadow(ctx, P.glow, 4, 0); ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(x, y, 0.7 + rnd() * 0.9, 0, Math.PI * 2); ctx.fill();
+  }
+  ceNoShadow(ctx); ctx.globalAlpha = 1;
+  // Pitch with mowing stripes, halfway line, centre circle and a goal.
+  g = ctx.createLinearGradient(0, hy, 0, H);
+  g.addColorStop(0, '#6cc96c'); g.addColorStop(0.3, '#2f8f3e'); g.addColorStop(1, '#0d3f1b');
+  ctx.fillStyle = g; ctx.fillRect(0, hy, W, H - hy);
+  for(i = 0; i < 9; i += 2){
+    var s0 = hy + (H - hy) * Math.pow(i / 9, 1.5), s1 = hy + (H - hy) * Math.pow((i + 1) / 9, 1.5);
+    ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(0, s0, W, s1 - s0);
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.moveTo(0, hy + 26); ctx.lineTo(W, hy + 26); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(W / 2, hy + 26, 74, 8, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeRect(W / 2 - 13, hy - 7, 26, 7);
+  g = ctx.createLinearGradient(0, hy - 6, 0, hy + 6);
+  g.addColorStop(0, ceHexA(P.glow, 0)); g.addColorStop(0.5, ceHexA(P.glow, 0.55)); g.addColorStop(1, ceHexA(P.glow, 0));
+  ctx.fillStyle = g; ctx.fillRect(0, hy - 6, W, 12);
+  // Floodlights.
+  [[114, 50, 1], [210, 50, -1]].forEach(function(f){
+    g = ctx.createRadialGradient(f[0], f[1], 2, f[0], f[1], 120);
+    g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.25, ceHexA(P.glow, 0.25)); g.addColorStop(1, ceHexA(P.glow, 0));
+    ctx.fillStyle = g; ctx.fillRect(f[0] - 120, f[1] - 120, 240, 240);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(f[0] - 24, f[1] + 14 - f[2] * 4); ctx.lineTo(f[0] + 24, f[1] + 14 + f[2] * 4); ctx.stroke();
+    ceShadow(ctx, P.glow, 8, 0); ctx.fillStyle = '#ffffff';
+    for(j = 0; j < 3; j++) for(i = 0; i < 5; i++){
+      ctx.beginPath(); ctx.arc(f[0] + (i - 2) * 8.5, f[1] + (j - 1) * 7.5 + f[2] * (i - 2) * 2, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ceNoShadow(ctx);
+  });
+  // Glass blades + tier-metal slivers.
+  [[[10, 150], [92, 96], [106, 104], [10, 192]], [[10, 304], [124, 226], [130, 238], [10, 334]], [[314, 206], [226, 300], [234, 314], [314, 250]],
+   [[314, 100], [246, 150], [258, 158], [314, 124]], [[10, 420], [150, 356], [154, 362], [10, 434]]].forEach(function(p, k){
+    cePoly(ctx, p); ctx.fillStyle = ceRgb(P.blade, 0.22 + (k % 2) * 0.1); ctx.fill();
+    ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.stroke();
+  });
+  [[[10, 250], [78, 222], [10, 262]], [[314, 176], [256, 196], [314, 188]], [[314, 300], [282, 318], [314, 312]]].forEach(function(p){
+    cePoly(ctx, p); ceShadow(ctx, T.acc, 6, 0); ctx.fillStyle = ceGrad(ctx, p[0][0], p[0][1], p[1][0], p[1][1], T.metal); ctx.fill(); ceNoShadow(ctx);
+  });
+  // Halftone patches, densest at the frame edge: [edge x, top, width, height, direction].
+  ctx.fillStyle = P.glow;
+  [[10, 330, 90, 120, 1], [314, 120, 80, 120, -1]].forEach(function(h){
+    for(y = h[1]; y < h[1] + h[3]; y += 5) for(var t = 0; t < h[2]; t += 5){
+      var dd = t / h[2] + Math.abs(y - h[1] - h[3] / 2) / (h[3] / 2) * 0.5;
+      if(dd >= 1) continue;
+      ctx.globalAlpha = 0.45 * (1 - dd); ctx.beginPath(); ctx.arc(h[0] + t * h[4], y, 1.4 * (1 - dd) + 0.3, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  ctx.globalAlpha = 1;
+  // Light streak.
+  ctx.beginPath(); ctx.ellipse(W / 2 + 40, 430, 170, 34, -0.18, -0.15, 1.25);
+  ceShadow(ctx, P.glow, 10, 0); ctx.lineWidth = 2.2; ctx.strokeStyle = ceHexA(P.glow, 0.9); ctx.stroke();
+  ctx.lineWidth = 0.8; ctx.strokeStyle = '#ffffff'; ctx.stroke(); ceNoShadow(ctx);
+  ceHolo(ctx, 0, 0, W, H, T.holo);
+  ceSparkles(ctx, rnd, T, 30, 40, 260, 300);
+
+  // Photo (most of the card, inside the frame), then a vignette so the edges melt into the frame.
+  ceArt(ctx, o, o.img ? (o.alpha ? { x: 14, y: 30, w: 296, h: 450 } : { x: 10, y: 10, w: 304, h: 496 }) : { x: 40, y: 80, w: 244, h: 250 }, null, T.acc);
+  g = ctx.createRadialGradient(W / 2, H * 0.42, 120, W / 2, H * 0.45, 330);
+  g.addColorStop(0, ceHexA(P.sky[3], 0)); g.addColorStop(1, ceHexA(P.sky[3], 0.55));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  g = ctx.createLinearGradient(0, 330, 0, H);
+  g.addColorStop(0, ceHexA(P.sky[3], 0)); g.addColorStop(1, ceHexA(P.sky[3], 0.55));
+  ctx.fillStyle = g; ctx.fillRect(0, 330, W, H - 330);
+  ctx.restore();
+
+  // Neon inner edge + light bars on the frame.
+  ceArenaPath(ctx, 10.5); ceShadow(ctx, P.glow, 8, 0); ctx.lineWidth = 1.2; ctx.strokeStyle = P.glow; ctx.stroke(); ceNoShadow(ctx);
+  ceShadow(ctx, P.glow, 8, 0); ctx.fillStyle = '#ffffff';
+  ctx.fillRect(5.2, 160, 2.6, 110); ctx.fillRect(W - 7.8, 160, 2.6, 110);
+  ctx.fillRect(W / 2 - 36, 12.3, 72, 2.4); ctx.fillRect(W / 2 - 36, H - 14.7, 72, 2.4);
+  ceNoShadow(ctx);
+
+  // Top left: rating, position, crest (see-through).
+  var tl = function(){ ceChamfer(ctx, 22, 24, 62, 112, 10); };
+  ceGlass(ctx, tl, P, 24, 136, 0.35);
+  ceShadow(ctx, 'rgba(0,0,0,.6)', 4, 1);
+  ceText(ctx, String(card.ovr), 53, 62, { size: 34, fill: '#fff', ls: -1, max: 56 });
+  ceText(ctx, card.pos, 53, 78, { size: 12, fill: T.acc, ls: 1, max: 54 });
+  ceNoShadow(ctx);
+  ctx.fillStyle = ceGrad(ctx, 30, 0, 76, 0, T.metal); ctx.fillRect(30, 85, 46, 1.6);
+  ceLogoDisc(ctx, o.logo, 53, 110, 17, T.acc);
+
+  // Top right: brand + tier label + rank.
+  var tr = function(){ ceChamfer(ctx, 236, 26, 66, 22, 7); };
+  ceGlass(ctx, tr, P, 26, 48, 0.35);
+  ceShadow(ctx, P.glow, 6, 0);
+  ceText(ctx, 'PES', 269, 42, { size: 14, w: 'italic 900', fill: '#fff', ls: 2 });
+  ceNoShadow(ctx);
+  ceChamfer(ctx, 226, 54, 76, 16, 5);
+  ceShadow(ctx, 'rgba(0,0,0,.4)', 4, 1); ctx.fillStyle = ceGrad(ctx, 226, 54, 302, 70, T.metal); ctx.fill(); ceNoShadow(ctx);
+  ceText(ctx, ceLabelOr(o, o.tier.toUpperCase()), 264, 65.5, { size: 8.5, fill: T.dark, ls: 0.8, max: 68, min: 4 });
+  if(o.rank){
+    ceShadow(ctx, 'rgba(0,0,0,.8)', 4, 1);
+    ceText(ctx, '#' + o.rank, 300, 88, { size: 13, fill: '#fff', align: 'right' });
+    ceNoShadow(ctx);
+  }
+
+  // Bottom: name, role, 6 stats, Elo + trophies (see-through).
+  var bp = function(){ ceChamfer(ctx, 20, 360, 284, 126, 14); };
+  ceGlass(ctx, bp, P, 360, 486, 0.42);
+  ctx.fillStyle = ceGrad(ctx, 34, 0, 290, 0, T.metal); ctx.fillRect(34, 360, 256, 2);
+  ceShadow(ctx, 'rgba(0,0,0,.6)', 4, 1);
+  ceText(ctx, String(card.name || '').toUpperCase(), W / 2, 388, { size: 22, fill: '#fff', ls: 1, max: 256, min: 9 });
+  ceNoShadow(ctx);
+  ceText(ctx, cePosRole(card.pos) + '  \u00b7  ' + card.P + crL(' TRẬN', ' MATCHES'), W / 2, 401, { size: 7, w: 800, fill: T.acc, ls: 1.2, max: 250 });
+  ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(34, 408, 256, 1);
+  var st = (card.stats || []).slice(0, 6), cw = 268 / Math.max(1, st.length);
+  st.forEach(function(s, k){
+    var cx = 28 + cw * (k + 0.5);
+    if(k) { ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(28 + cw * k, 416, 1, 30); }
+    ceShadow(ctx, 'rgba(0,0,0,.5)', 3, 1);
+    ceText(ctx, String(s.v), cx, 434, { size: 18, fill: s.v >= 90 ? T.acc : '#fff', max: cw - 6 });
+    ceNoShadow(ctx);
+    ceText(ctx, CE_CODES[s.k] || String(s.label || s.k).toUpperCase(), cx, 445, { size: 7, w: 800, fill: 'rgba(255,255,255,.78)', ls: 0.6, max: cw - 4, min: 4 });
+  });
+  ceChamfer(ctx, 30, 456, 78, 20, 6);
+  ctx.fillStyle = ceGrad(ctx, 30, 456, 108, 476, T.metal); ctx.fill();
+  ceText(ctx, 'ELO ' + card.elo, 69, 470, { size: 10, fill: T.dark, ls: 0.5, max: 70 });
+  ceMedalStars(ctx, card.medalList, 200, 466, 170, 5);
 }
 
 // ---------------- Card back (common to every card) ----------------

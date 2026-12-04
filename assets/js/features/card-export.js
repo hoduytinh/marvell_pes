@@ -5,7 +5,7 @@
 //  - 'career': the Career card (renderFifaCardHtml) laid out for the print size (CSS .fc-print), captured with html2canvas.
 //  - 'player': FUT-style player card drawn on a canvas around an avatar: a photo picked from the computer
 //    (kept per player in this browser's IndexedDB) or the built-in default player illustration.
-//  - 'toty' / 'attax' / 'legend' / 'allround' / 'adrenalyn' / 'ucl': more canvas designs, see card-templates.js.
+//  - 'toty' / 'attax' / 'legend' / 'allround' / 'adrenalyn' / 'ucl' / 'arena': more canvas designs, see card-templates.js.
 //  - 'back': the common card back (same for every player, for double-sided printing).
 // "Hiện ảnh trên thẻ" off (ce.noAv) draws the canvas designs without the photo (big club crest instead).
 // Photos with a background can be cut out in the browser ("✂️ Tách nền"): plain backgrounds by a colour flood
@@ -26,6 +26,7 @@ var CE_STYLES = [
   { k: 'allround', icon: '🔷', vi: 'Match Attax 20', en: 'Match Attax 20' },
   { k: 'adrenalyn', icon: '🟪', vi: 'Adrenalyn XL', en: 'Adrenalyn XL' },
   { k: 'ucl', icon: '✨', vi: 'Champions', en: 'Champions' },
+  { k: 'arena', icon: '🏟️', vi: 'Sân vận động', en: 'Stadium' },
   { k: 'back', icon: '🂠', vi: 'Mặt sau', en: 'Card back' },
   { k: 'back2', icon: '⚡', vi: 'Mặt sau – Carbon Neon', en: 'Back – Carbon Neon' },
   { k: 'back3', icon: '💠', vi: 'Mặt sau – Hoàng gia', en: 'Back – Prestige' }
@@ -474,6 +475,7 @@ var CE_DRAW = {
   allround: function(ctx, o){ ceDrawAllround(ctx, o); },
   adrenalyn: function(ctx, o){ ceDrawAdrenalyn(ctx, o); },
   ucl: function(ctx, o){ ceDrawUcl(ctx, o); },
+  arena: function(ctx, o){ ceDrawArena(ctx, o); },
   back: function(ctx, o){ ceDrawBack(ctx, o); },
   back2: function(ctx, o){ ceDrawBack2(ctx, o); },
   back3: function(ctx, o){ ceDrawBack3(ctx, o); }
