@@ -22256,6 +22256,12 @@
       "rankPts": {
         "max": 13,
         "min": 1
+      },
+      "remind": {
+        "V7": {
+          "date": "2026-12-01",
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796093885652569"
+        }
       }
     },
     "shmtqys4": {
