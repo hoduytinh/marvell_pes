@@ -8,7 +8,7 @@
 // Admins can also set a design for everyone ("🌐 Đặt mẫu này cho tất cả"): state.cardDefault = { style, noAv, t }
 // (auto tier, default photo); a player's own profile always wins over it.
 
-var CE_LIVE = { cards: {}, pending: {}, n: 0, img: {}, logo: {}, rk: null, rkKey: null, cd: null, obs: null, t: 0, until: 0 };
+var CE_LIVE = { cards: {}, pending: {}, n: 0, img: {}, logo: {}, rk: null, rkKey: null, cd: null, obs: null, ro: null, t: 0, until: 0 };
 
 function ceProfile(name){
   var m = typeof state !== 'undefined' && state && state.cardProfiles;
@@ -58,7 +58,10 @@ function ceLiveSchedule(){
 }
 function ceLiveScan(){
   CE_LIVE.t = 0;
-  [].forEach.call(document.querySelectorAll('[data-ce-live]:not([data-ce-drawn])'), ceLiveDraw);
+  [].forEach.call(document.querySelectorAll('[data-ce-live]:not([data-ce-drawn])'), function(el){
+    ceLiveObserve(el);
+    ceLiveDraw(el);
+  });
   if(CE_LIVE.obs && (!Object.keys(CE_LIVE.pending).length || Date.now() > CE_LIVE.until)){
     CE_LIVE.obs.disconnect(); CE_LIVE.obs = null; CE_LIVE.pending = {};
   }
@@ -85,16 +88,47 @@ function ceLiveRank(name){
   return CE_LIVE.rk[name] || 0;
 }
 
+// Canvas scale for the card's real on-screen size (includes CSS zoom/transform and screen DPR).
+// Small cards are supersampled up to print width so the browser downscales them like the print preview.
+// 0 = not visible yet.
+function ceLiveK(el){
+  var w = el.getBoundingClientRect().width;
+  if(!(w > 4)) return 0;
+  var px = w * (window.devicePixelRatio || 1);
+  return Math.min(4, Math.max(px, Math.min(px * 2, CE_PX_W)) / CE_W);
+}
+
+// Redraw when a card is first shown (drawn while hidden) or its on-screen size changes.
+function ceLiveObserve(el){
+  if(!window.ResizeObserver) return;
+  if(!CE_LIVE.ro){
+    CE_LIVE.ro = new ResizeObserver(function(es){ es.forEach(function(e){ ceLiveResize(e.target); }); });
+    window.addEventListener('resize', function(){
+      [].forEach.call(document.querySelectorAll('[data-ce-live]'), ceLiveResize);
+    });
+  }
+  CE_LIVE.ro.observe(el);
+}
+function ceLiveResize(el){
+  if(!el.isConnected){ CE_LIVE.ro.unobserve(el); return; }
+  var k = ceLiveK(el);
+  if(k && (!el._ceK || Math.abs(k - el._ceK) / el._ceK > 0.06)) ceLiveDraw(el);
+}
+
 function ceLiveDraw(el){
-  el.setAttribute('data-ce-drawn', '1');
   var id = el.getAttribute('data-ce-live'), card = CE_LIVE.cards[id];
   delete CE_LIVE.pending[id];
+  var k = ceLiveK(el);
+  if(!k) return;
+  el.setAttribute('data-ce-drawn', '1');
+  el._ceK = k;
+  var seq = el._ceSeq = (el._ceSeq || 0) + 1;
   if(!card){ try { card = careerFifaCard(careerData(state), el.getAttribute('data-ce-name')); } catch(e){ card = null; } }
   var p = card && ceLiveProfile(card.name), cv = el.querySelector('canvas');
   if(!p || ceIsBack(p.style) || !CE_DRAW[p.style] || !cv) return;
   var tier = CE_TIERS.indexOf(p.tier) >= 0 ? p.tier : card.tier;
-  var k = Math.min(3, Math.max(0.5, Math.max(el.clientWidth || 0, 230) * (window.devicePixelRatio || 1) / CE_W));
   Promise.all([p.noAv ? Promise.resolve({ img: null, alpha: false }) : ceLivePhoto(p.img, tier), ceLiveLogo(card.logo), ceFonts()]).then(function(r){
+    if(seq !== el._ceSeq) return;
     ceDrawStyle(cv, p.style, k, { card: card, tier: tier, label: p.label || '', img: r[0].img, noAv: !!p.noAv, av: { zoom: p.zoom || 1, x: p.x || 0, y: p.y || 0 }, alpha: r[0].alpha,
       logo: r[1].img, team: r[1].team || { c1: [37, 99, 235], c2: [255, 255, 255] }, rank: card.rank != null ? card.rank : ceLiveRank(card.name) });
   }).catch(function(err){ console.error('Live card failed:', err); });

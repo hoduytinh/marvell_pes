@@ -236,6 +236,7 @@ function cePrep(cv, k){
   CE_K = k || CE_PX_W / CE_W;
   cv.width = Math.round(CE_W * CE_K); cv.height = Math.round(CE_H * CE_K);
   var ctx = cv.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
   ctx.setTransform(cv.width / CE_W, 0, 0, cv.height / CE_H, 0, 0);
   ctx.clearRect(0, 0, CE_W, CE_H);
   return ctx;
