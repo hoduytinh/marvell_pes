@@ -25564,7 +25564,13 @@
       },
       "groupStandings": {},
       "knockoutBracket": null,
-      "tournamentPhase": "group"
+      "tournamentPhase": "group",
+      "remind": {
+        "Vòng bảng · L3": {
+          "date": "2026-12-04",
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796200802705999"
+        }
+      }
     }
   },
   "current": "s87qc63r",
