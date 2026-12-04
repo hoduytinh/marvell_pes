@@ -121,6 +121,7 @@
     function saveAll(){
       try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}catch(_){}
       if(typeof scheduleOverviewRefresh === 'function') scheduleOverviewRefresh();
+      if(typeof arSyncBtn === 'function') arSyncBtn();
       // Trigger debounced push to GitHub if PAT configured
       if(typeof CloudSync !== 'undefined' && CloudSync.canPush()) {
         CloudSync.schedulePush(state);

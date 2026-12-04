@@ -385,5 +385,6 @@ var sel=$('seasonSel'); sel.innerHTML='';
       if(typeof ssRenderBoard === 'function') ssRenderBoard(s);
       showAdmin(isAdminUser());
       if(typeof seasonMetaUI === 'function') seasonMetaUI(s);
+      if(typeof arSyncBtn === 'function') arSyncBtn();
       applyTheme();
     }
