@@ -7730,7 +7730,6 @@
       },
       "tournamentPhase": "knockout",
       "has3rdPlace": true,
-      "locked": true,
       "kind": "official",
       "format": "single",
       "rankPts": {
