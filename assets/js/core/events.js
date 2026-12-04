@@ -903,7 +903,7 @@
         
         // Simple test dialog first
         var teamDialog = document.createElement('dialog');
-        teamDialog.style.cssText = 'width: 400px; max-width: 90vw; border: none; border-radius: 8px; padding: 20px; background: var(--card); color: var(--text);';
+        teamDialog.style.cssText = 'width: 560px; max-width: 94vw; border: none; border-radius: 8px; padding: 20px; background: var(--card); color: var(--text);';
         
         var teamList = state.teamMasterList || [];
         console.log('Team list:', teamList);
@@ -914,14 +914,15 @@
             '<input type="text" id="newTeamInput" placeholder="Enter team name..." style="width: 200px; padding: 8px; margin-right: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text);">' +
             '<button type="button" id="addTeamBtn" style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer;">Add</button>' +
           '</div>' +
-          '<div id="teamListDisplay" style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; padding: 8px; margin: 16px 0; background: var(--bg);">' +
+          '<div id="teamListDisplay" style="max-height: 60vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; padding: 8px; margin: 16px 0; background: var(--bg);">' +
             (teamList.length === 0 ? 
               '<div style="color: var(--muted);">No teams added yet</div>' :
               teamList.slice().sort(function(a, b) {
                 return a.toLowerCase().localeCompare(b.toLowerCase());
               }).map(function(team, idx) { 
-                return '<div class="tml-item" data-name="' + String(team).replace(/"/g, '&quot;') + '" style="padding: 4px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">' + 
-                  '<span>' + (idx + 1) + '. ' + team + '</span>' + 
+                return '<div class="tml-item" data-name="' + String(team).replace(/"/g, '&quot;') + '" style="padding: 4px 0; border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: center;">' + 
+                  '<span style="flex: 1;">' + (idx + 1) + '. ' + team + '</span>' + 
+                  '<input type="text" class="tml-slack no-i18n" data-name="' + escapeHtml(team) + '" value="' + escapeHtml(slackIdOf(team)) + '" placeholder="Slack ID (U…)" title="Slack member ID → Auto Remind tag &lt;@ID&gt; (Slack: Profile → ⋮ → Copy member ID)" spellcheck="false" style="width: 130px; padding: 3px 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 12px;">' +
                   '<button type="button" onclick="removeTeam(' + teamList.indexOf(team) + ')" style="padding: 2px 8px; background: #e74c3c; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 12px;">Delete</button>' +
                 '</div>'; 
               }).join('')
@@ -942,6 +943,18 @@
         
         var addBtn = teamDialog.querySelector('#addTeamBtn');
         var newInput = teamDialog.querySelector('#newTeamInput');
+
+        // Slack member ID per player (state.slackIds) → Auto Remind mentions.
+        teamDialog.addEventListener('change', function(e) {
+          var inp = e.target;
+          if(!inp || !inp.classList || !inp.classList.contains('tml-slack')) return;
+          var raw = inp.value.trim(), id = normSlackId(raw);
+          if(raw && !id) { toast('⚠️ Slack ID không hợp lệ (ví dụ U01AB2CD3EF)'); inp.value = slackIdOf(inp.getAttribute('data-name')); return; }
+          setSlackId(inp.getAttribute('data-name'), id);
+          saveAll();
+          inp.value = id;
+          toast('💾 Slack ID: ' + (id || '—'));
+        });
         
         if(addBtn && newInput) {
           addBtn.addEventListener('click', function() {
@@ -999,6 +1012,7 @@
           
           if (confirm('Are you sure you want to delete "' + teamName + '" from the Team Master List?\n\nThis action cannot be undone.')) {
             state.teamMasterList.splice(index, 1);
+            setSlackId(teamName, '');
             saveAll();
             teamDialog.close();
             document.body.removeChild(teamDialog);

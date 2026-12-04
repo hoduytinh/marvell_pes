@@ -30,10 +30,12 @@ var PES_PERMS = [
   { id: 'export',  icon: '📤', vi: 'Export vòng',   en: 'Export round',
     viT: 'Xuất text + ảnh vòng đấu (Slack)', enT: 'Export round text + image (Slack)' },
   { id: 'cards',   icon: '🃏', vi: 'Thẻ cầu thủ',   en: 'Player cards',
-    viT: 'Đặt thẻ sự nghiệp mặc định, ảnh thẻ, mẫu thẻ chung', enT: 'Set default career cards, card photos, global card style' }
+    viT: 'Đặt thẻ sự nghiệp mặc định, ảnh thẻ, mẫu thẻ chung', enT: 'Set default career cards, card photos, global card style' },
+  { id: 'remind',  icon: '🔔', vi: 'Auto Remind',   en: 'Auto Remind',
+    viT: 'Cài đặt & gửi nhắc lịch thi đấu lên Slack (ngày thi đấu, webhook, mức nhắc)', enT: 'Configure & send Slack match reminders (match days, webhooks, levels)' }
 ];
 // Permissions that write data (only these may unlock / use the cloud token).
-var PERM_WRITE = ['edit', 'score', 'approve', 'cards'];
+var PERM_WRITE = ['edit', 'score', 'approve', 'cards', 'remind'];
 var LEGACY_ROLE_PERMS = {
   mod: ['edit', 'score', 'approve', 'export', 'cards'],
   sup: ['score', 'export'],
