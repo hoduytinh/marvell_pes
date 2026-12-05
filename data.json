@@ -21098,11 +21098,17 @@
         },
         "V8": {
           "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796200273389389",
-          "date": "2026-12-02"
+          "date": "2026-12-02",
+          "sent": {
+            "normal": "2026-12-02|2026-12-05"
+          }
         },
         "V7": {
           "date": "2026-12-01",
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796094740779439"
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796094740779439",
+          "sent": {
+            "normal": "2026-12-01|2026-12-05"
+          }
         }
       },
       "autoNews": {
@@ -22272,7 +22278,10 @@
       "remind": {
         "V7": {
           "date": "2026-12-01",
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796093885652569"
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796093885652569",
+          "sent": {
+            "normal": "2026-12-01|2026-12-05"
+          }
         },
         "V6": {
           "date": "2026-11-26",
@@ -25589,7 +25598,10 @@
       "remind": {
         "Vòng bảng · L3": {
           "date": "2026-12-02",
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796200802705999"
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796200802705999",
+          "sent": {
+            "normal": "2026-12-02|2026-12-05"
+          }
         }
       },
       "autoNews": {
@@ -28035,7 +28047,7 @@
     },
     "md": 10,
     "on": true,
-    "last": "2026-12-04"
+    "last": "2026-12-05"
   },
   "slackIds": {
     "tùng mai": "U03S5M8QY81",
