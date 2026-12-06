@@ -466,13 +466,10 @@ function arLevelHtml(x){
       : sent ? ' <small class="muted">✅ ' + arL('đã nhắc ', 'reminded ') + sent + '</small>' : '');
 }
 
-// Collapsed seasons in the dialog (localStorage, per browser): {sid: 1}.
-function arFold(){ try { return JSON.parse(localStorage.getItem('pesArFold@' + PES_SYSTEM_ID)) || {}; } catch(e){ return {}; } }
-function arSetFold(sid, closed){
-  var f = arFold();
-  if(closed) f[sid] = 1; else delete f[sid];
-  try { localStorage.setItem('pesArFold@' + PES_SYSTEM_ID, JSON.stringify(f)); } catch(e){}
-}
+// Seasons opened on the page {key: 1} (in memory): every season starts collapsed each time the page opens.
+var arOpen = {};
+function arIsOpen(k){ return !!arOpen[k]; }
+function arSetOpen(k, open){ if(open) arOpen[k] = 1; else delete arOpen[k]; }
 
 function arSeasonHtml(sid){
   var rows = arRounds(sid).filter(function(x){ return !x.finished || x.tagWait.length; });
@@ -484,7 +481,7 @@ function arSeasonHtml(sid){
     np += x.tagged.length + (x.overdue ? x.np.length : 0);
     if(arEdit[sid + '|' + x.round]) editing = true;
   });
-  var open = editing || !arFold()[sid];
+  var open = editing || arIsOpen(sid);
   var pill = function(cls, t){ return ' <span class="ar-lv ar-lv-' + cls + '">' + t + '</span>'; };
   // Auto post planned days (📮 Post Round) of rounds without a match day yet.
   var plan = typeof apPlanMap === 'function' ? apPlanMap(sid) : {}, on = arRemOn(s);
@@ -561,7 +558,7 @@ function arBodyHtml(){
       '<button type="button" class="primary" data-ar-run' + (n ? '' : ' disabled') + '>▶️ ' + arL('Gửi nhắc ngay', 'Send now') + ' (' + n + ')</button></div>' +
     '<div class="ar-grid ar-setbox' + (se ? ' ar-editing' : '') + '">' +
       '<label>' + arL('Gửi sau (giờ VN)', 'Send after (Vietnam time)') + ' <input type="time" data-ar-f="time" data-ar-key="f|time"' + sdis + ' value="' + escapeHtml(sv('time')) + '"></label>' +
-      '<label>' + arL('Ngôn ngữ tin nhắn', 'Message language') + ' <select data-ar-f="lang" data-ar-key="f|lang" data-no-search' + sdis + '><option value="vi"' + (sv('lang') !== 'en' ? ' selected' : '') +
+      '<label>' + arL('Ngôn ngữ tin nhắc', 'Reminder language') + ' <select data-ar-f="lang" data-ar-key="f|lang" data-no-search' + sdis + '><option value="vi"' + (sv('lang') !== 'en' ? ' selected' : '') +
         '>Tiếng Việt</option><option value="en"' + (sv('lang') === 'en' ? ' selected' : '') + '>English</option></select></label>' +
       num('n', 'Normal', 'normal') + num('h', 'High', 'high') + num('u', 'Urgent', 'urgent') +
       '<label' + arTip('Ngày tối đa mặc định của mỗi vòng = ngày thi đấu + số ngày này (sửa tay được từng vòng). Trống = tắt.',
@@ -613,13 +610,13 @@ function arClick(e){
   var t = e.target;
   if(t.closest('[data-ar-back]')){ closeAutoPage(); window.scrollTo(0, 0); return; }
   if(!arCan()) return;
-  // Season header: open / collapse, remembered per browser.
+  // Season header: open / collapse (kept while the page stays open).
   var sm = t.closest('summary.ar-sname');
   if(sm){
     e.preventDefault();
     var dd = sm.parentNode;
     dd.open = !dd.open;
-    arSetFold(dd.getAttribute('data-ar-fold'), !dd.open);
+    arSetOpen(dd.getAttribute('data-ar-fold'), dd.open);
     return;
   }
   if(typeof apClick === 'function' && apClick(e)) return;
@@ -813,7 +810,7 @@ function arSaveSettings(){
   var langTxt = function(v){ return v === 'en' ? 'English' : 'Tiếng Việt'; };
   var mdTxt = function(v){ return v == null ? arL('tắt', 'off') : '> ' + v + arL(' ngày', ' day(s)'); };
   line(arL('Gửi sau (giờ VN)', 'Send after (Vietnam time)'), cfg.time, time);
-  line(arL('Ngôn ngữ tin nhắn', 'Message language'), langTxt(cfg.lang), langTxt(lang));
+  line(arL('Ngôn ngữ tin nhắc', 'Reminder language'), langTxt(cfg.lang), langTxt(lang));
   [['n', 'Normal'], ['h', 'High'], ['u', 'Urgent']].forEach(function(p){ line(p[1] + ' ' + arL('trễ ≥', 'late ≥'), cfg.lv[p[0]] + '', lv[p[0]] + ''); });
   line('⛔ ' + arL('Không thi đấu', 'Not played'), mdTxt(cfg.md), mdTxt(md));
   if(!ch.length){ arSetEdit = null; return true; }
@@ -843,6 +840,7 @@ function openAutoRemind(){
   var host = document.getElementById('autoPage');
   if(!arCan() || !host) return;
   arEdit = {};
+  arOpen = {};
   arHookEdit = null;
   arSetEdit = null;
   if(typeof apReset === 'function') apReset();

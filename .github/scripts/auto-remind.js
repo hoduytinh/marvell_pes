@@ -1,7 +1,7 @@
 // 🤖 Auto bot (run by .github/workflows/auto-remind.yml every hour, Node 20, no dependencies).
 // Runs the app's own code (assets/js/features/auto-remind.js, auto-post.js + helpers, loaded in a Node vm with
 // DOM stubs) so the bot and the 🤖 Auto dialog always agree. Per system, every run:
-//   1. 📮 Post Round (seasons with auto post ON): the round planned for today (apDue) is posted after the season's time
+//   1. 📮 Post Round (seasons with auto post ON): the rounds planned for today (apDue, up to `per`) are posted after the season's time
 //      as a NEW message in the webhook's channel; the post (at, by) + match day are recorded. The thread link is
 //      pasted by hand in the app (a webhook returns no message link).
 //   2. 🔔 Remind (daily reminders ON):
@@ -138,11 +138,16 @@ async function postRound(ctx, sid, rd, by, o){
   if(!x) throw new Error('round not found');
   if(x.posted) throw new Error('already posted');
   const today = ctx.arToday(), date = x.plan === today ? today : ctx.apWorkday(x.date && x.date <= today ? x.date : today);
-  const m = ctx.apMsg(x), label = (x.s.name || sid) + ' · ' + rd;
-  if(o.dry){ o.log('(dry) 📮 ' + label + '\n' + m.text); return []; }
+  const m = ctx.apMsg(x, date), label = (x.s.name || sid) + ' · ' + rd;
+  if(o.dry){ o.log('(dry) 📮 ' + label + '\n' + m.preview); return []; }
   const hook = ctx.arDec(ctx.arCfg().hook);
   if(!hook) throw new Error('no Slack webhook');
-  await slackPost(hook, m.text, null, m.blocks);
+  // Image post (m.alt = the same post as text): Slack rejects it when the image cannot be fetched → text.
+  await slackPost(hook, m.text, null, m.blocks).catch(e => {
+    if(!m.alt) throw e;
+    o.log('⚠️ ' + label + ': image post failed (' + e.message + ') → text');
+    return slackPost(hook, m.alt.text, null, m.alt.blocks);
+  });
   const base = ['seasons', sid, 'remind', rd], ops = [{ p: base.concat('post'), v: { at: Date.now(), by: by } }];
   if(date !== x.date) ops.push({ p: base.concat('date'), v: date });
   o.log('📮 posted ' + label + ' (match day ' + date + ')');
@@ -152,12 +157,12 @@ async function postRound(ctx, sid, rd, by, o){
 // 1. 📮 Auto round posts.
 async function autoPosts(ctx, st, out, o){
   for(const sid of ctx.amSeasonIds()){
-    const x = ctx.apDue(sid);
-    if(!x) continue;
-    try {
-      addOps(st, out, await postRound(ctx, sid, x.round, 'auto', o));
-      out.posts++;
-    } catch(e){ out.failed.push('post ' + sid + ' · ' + x.round + ': ' + e.message); o.log('📮 FAILED ' + x.round + ': ' + e.message); }
+    for(const x of ctx.apDue(sid)){
+      try {
+        addOps(st, out, await postRound(ctx, sid, x.round, 'auto', o));
+        out.posts++;
+      } catch(e){ out.failed.push('post ' + sid + ' · ' + x.round + ': ' + e.message); o.log('📮 FAILED ' + x.round + ': ' + e.message); }
+    }
   }
 }
 
@@ -213,9 +218,9 @@ async function remind(ctx, sys, st, out, o){
   if(hist !== 'ok' && hist !== 'denied') log('history: ' + hist);
 }
 
-// 3. 📰 PesNews posts due now (language of the Slack messages = the Remind setting).
+// 3. 📰 PesNews posts due now (language of the Slack messages = the PesNews setting, apLang('news')).
 async function autoNews(ctx, st, out, o){
-  const today = ctx.arToday(), en = ctx.arCfg().lang === 'en', tags = ctx.SN_TAGS;
+  const today = ctx.arToday(), en = ctx.apLang('news') === 'en', tags = ctx.SN_TAGS;
   const old = st.autoRemind && st.autoRemind.newsLog, nlog = old && old.day === today ? JSON.parse(JSON.stringify(old)) : { day: today, s: {} };
   let changed = false;
   ctx.CR_EN = en;
