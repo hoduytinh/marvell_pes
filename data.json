@@ -28081,7 +28081,10 @@
     },
     "md": 10,
     "on": true,
-    "last": "2026-12-05"
+    "last": "2026-12-05",
+    "post": {
+      "lang": "en"
+    }
   },
   "slackIds": {
     "tùng mai": "U03S5M8QY81",
