@@ -26037,7 +26037,11 @@
         "on": true
       },
       "autoPost": {
-        "on": true
+        "on": true,
+        "every": 7,
+        "per": 1,
+        "time": "09:00",
+        "fmt": "img"
       }
     }
   },
