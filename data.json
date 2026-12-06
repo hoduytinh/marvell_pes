@@ -25629,6 +25629,9 @@
         "n": 1,
         "k": 2,
         "on": true
+      },
+      "autoPost": {
+        "on": true
       }
     }
   },
