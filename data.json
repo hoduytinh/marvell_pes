@@ -21098,13 +21098,23 @@
       "remind": {
         "V6": {
           "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1795695130624899",
-          "date": "2026-11-26"
+          "date": "2026-11-26",
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/06_v6.png?v=mxbje9ep",
+            "h": "17de03i",
+            "at": 1796543245985
+          }
         },
         "V8": {
           "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796200273389389",
           "date": "2026-12-02",
           "sent": {
             "normal": "2026-12-02|2026-12-05"
+          },
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/08_v8.png?v=mxbje9ep",
+            "h": "19cqbmg",
+            "at": 1796543245985
           }
         },
         "V7": {
@@ -21112,10 +21122,146 @@
           "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796094740779439",
           "sent": {
             "normal": "2026-12-01|2026-12-05"
+          },
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/07_v7.png?v=mxbje9ep",
+            "h": "1jzymgx",
+            "at": 1796543245985
           }
         },
         "V9": {
-          "date": "2026-12-07"
+          "date": "2026-12-07",
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/09_v9.png?v=mxbje9ep",
+            "h": "1chou7b",
+            "at": 1796543245985
+          }
+        },
+        "V1": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/01_v1.png?v=mxbje9ep",
+            "h": "tdhvj9",
+            "at": 1796543245985
+          }
+        },
+        "V2": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/02_v2.png?v=mxbje9ep",
+            "h": "41pabu",
+            "at": 1796543245985
+          }
+        },
+        "V3": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/03_v3.png?v=mxbje9ep",
+            "h": "qwjbhj",
+            "at": 1796543245985
+          }
+        },
+        "V4": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/04_v4.png?v=mxbje9ep",
+            "h": "1w9exeo",
+            "at": 1796543245985
+          }
+        },
+        "V5": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/05_v5.png?v=mxbje9ep",
+            "h": "1n7vwlt",
+            "at": 1796543245985
+          }
+        },
+        "V10": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/10_v10.png?v=mxbje9ep",
+            "h": "1n2y597",
+            "at": 1796543245985
+          }
+        },
+        "V11": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/11_v11.png?v=mxbje9ep",
+            "h": "1cnlb0",
+            "at": 1796543245985
+          }
+        },
+        "V12": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/12_v12.png?v=mxbje9ep",
+            "h": "1oj1t5r",
+            "at": 1796543245985
+          }
+        },
+        "V13": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/13_v13.png?v=mxbje9ep",
+            "h": "x6y2og",
+            "at": 1796543245985
+          }
+        },
+        "V14": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/14_v14.png?v=mxbje9ep",
+            "h": "eq5vc9",
+            "at": 1796543245985
+          }
+        },
+        "V15": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/15_v15.png?v=mxbje9ep",
+            "h": "ncmfh8",
+            "at": 1796543245985
+          }
+        },
+        "V16": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/16_v16.png?v=mxbje9ep",
+            "h": "bx0b1f",
+            "at": 1796543245985
+          }
+        },
+        "V17": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/17_v17.png?v=mxbje9ep",
+            "h": "1u5clji",
+            "at": 1796543245985
+          }
+        },
+        "V18": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/18_v18.png?v=mxbje9ep",
+            "h": "mqj2dh",
+            "at": 1796543245985
+          }
+        },
+        "V19": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/19_v19.png?v=mxbje9ep",
+            "h": "1rp7372",
+            "at": 1796543245985
+          }
+        },
+        "V20": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/20_v20.png?v=mxbje9ep",
+            "h": "1ylt8jw",
+            "at": 1796543245985
+          }
+        },
+        "V21": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/21_v21.png?v=mxbje9ep",
+            "h": "n4cq6d",
+            "at": 1796543245985
+          }
+        },
+        "V22": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/22_v22.png?v=mxbje9ep",
+            "h": "1sjfeb2",
+            "at": 1796543245985
+          }
         }
       },
       "autoNews": {
@@ -22303,14 +22449,218 @@
           "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796093885652569",
           "sent": {
             "normal": "2026-12-01|2026-12-05"
+          },
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/07_v7.png?v=mxbje9ep",
+            "h": "ed3gss",
+            "at": 1796543245985
           }
         },
         "V6": {
           "date": "2026-11-26",
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1795664222215219"
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1795664222215219",
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/06_v6.png?v=mxbje9ep",
+            "h": "38rvu7",
+            "at": 1796543245985
+          }
         },
         "V8": {
-          "date": "2026-12-07"
+          "date": "2026-12-07",
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/08_v8.png?v=mxbje9ep",
+            "h": "1fgbqpi",
+            "at": 1796543245985
+          }
+        },
+        "V1": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/01_v1.png?v=mxbje9ep",
+            "h": "87eb7l",
+            "at": 1796543245985
+          }
+        },
+        "V2": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/02_v2.png?v=mxbje9ep",
+            "h": "1q8quxz",
+            "at": 1796543245985
+          }
+        },
+        "V3": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/03_v3.png?v=mxbje9ep",
+            "h": "1vzyj7z",
+            "at": 1796543245985
+          }
+        },
+        "V4": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/04_v4.png?v=mxbje9ep",
+            "h": "1kfh43f",
+            "at": 1796543245985
+          }
+        },
+        "V5": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/05_v5.png?v=mxbje9ep",
+            "h": "vk8fh7",
+            "at": 1796543245985
+          }
+        },
+        "V9": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/09_v9.png?v=mxbje9ep",
+            "h": "1b3o2w8",
+            "at": 1796543245985
+          }
+        },
+        "V10": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/10_v10.png?v=mxbje9ep",
+            "h": "119qaoy",
+            "at": 1796543245985
+          }
+        },
+        "V11": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/11_v11.png?v=mxbje9ep",
+            "h": "ur4tks",
+            "at": 1796543245985
+          }
+        },
+        "V12": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/12_v12.png?v=mxbje9ep",
+            "h": "t1m0dh",
+            "at": 1796543245985
+          }
+        },
+        "V13": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/13_v13.png?v=mxbje9ep",
+            "h": "1nmcxpn",
+            "at": 1796543245985
+          }
+        },
+        "V14": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/14_v14.png?v=mxbje9ep",
+            "h": "mqwjzb",
+            "at": 1796543245985
+          }
+        },
+        "V15": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/15_v15.png?v=mxbje9ep",
+            "h": "k0v2d2",
+            "at": 1796543245985
+          }
+        },
+        "V16": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/16_v16.png?v=mxbje9ep",
+            "h": "1kkk65t",
+            "at": 1796543245985
+          }
+        },
+        "V17": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/17_v17.png?v=mxbje9ep",
+            "h": "1wumllb",
+            "at": 1796543245985
+          }
+        },
+        "V18": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/18_v18.png?v=mxbje9ep",
+            "h": "jcu7dn",
+            "at": 1796543245985
+          }
+        },
+        "V19": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/19_v19.png?v=mxbje9ep",
+            "h": "6088ip",
+            "at": 1796543245985
+          }
+        },
+        "V20": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/20_v20.png?v=mxbje9ep",
+            "h": "1ty5c3p",
+            "at": 1796543245985
+          }
+        },
+        "V21": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/21_v21.png?v=mxbje9ep",
+            "h": "dfsyof",
+            "at": 1796543245985
+          }
+        },
+        "V22": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/22_v22.png?v=mxbje9ep",
+            "h": "z20j7y",
+            "at": 1796543245985
+          }
+        },
+        "V23": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/23_v23.png?v=mxbje9ep",
+            "h": "yathso",
+            "at": 1796543245985
+          }
+        },
+        "V24": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/24_v24.png?v=mxbje9ep",
+            "h": "1oyw406",
+            "at": 1796543245985
+          }
+        },
+        "V25": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/25_v25.png?v=mxbje9ep",
+            "h": "6xaegu",
+            "at": 1796543245985
+          }
+        },
+        "V26": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/26_v26.png?v=mxbje9ep",
+            "h": "ym01n2",
+            "at": 1796543245985
+          }
+        },
+        "V27": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/27_v27.png?v=mxbje9ep",
+            "h": "j7t70j",
+            "at": 1796543245985
+          }
+        },
+        "V28": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/28_v28.png?v=mxbje9ep",
+            "h": "19kkhw9",
+            "at": 1796543245985
+          }
+        },
+        "V29": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/29_v29.png?v=mxbje9ep",
+            "h": "1tpb8nx",
+            "at": 1796543245985
+          }
+        },
+        "V30": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-b_scsml9z1/30_v30.png?v=mxbje9ep",
+            "h": "1a281wm",
+            "at": 1796543245985
+          }
         }
       },
       "autoNews": {
@@ -25637,10 +25987,48 @@
           "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796200802705999",
           "sent": {
             "normal": "2026-12-02|2026-12-05"
+          },
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-champion-league_s87qc63r/03_vong-bang-l3.png?v=mxbje9ep",
+            "h": "uu0u85",
+            "at": 1796543245985
           }
         },
         "Vòng bảng · L4": {
-          "date": "2026-12-07"
+          "date": "2026-12-07",
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-champion-league_s87qc63r/04_vong-bang-l4.png?v=mxbje9ep",
+            "h": "bkuynh",
+            "at": 1796543245985
+          }
+        },
+        "Vòng bảng · L1": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-champion-league_s87qc63r/01_vong-bang-l1.png?v=mxbje9ep",
+            "h": "wsmnxa",
+            "at": 1796543245985
+          }
+        },
+        "Vòng bảng · L2": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-champion-league_s87qc63r/02_vong-bang-l2.png?v=mxbje9ep",
+            "h": "1nop5iv",
+            "at": 1796543245985
+          }
+        },
+        "Vòng bảng · L5": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-champion-league_s87qc63r/05_vong-bang-l5.png?v=mxbje9ep",
+            "h": "p5kc0k",
+            "at": 1796543245985
+          }
+        },
+        "Vòng bảng · L6": {
+          "img": {
+            "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-champion-league_s87qc63r/06_vong-bang-l6.png?v=mxbje9ep",
+            "h": "1nrwdb8",
+            "at": 1796543245985
+          }
         }
       },
       "autoNews": {
