@@ -21119,6 +21119,11 @@
         "n": 1,
         "k": 2,
         "on": true
+      },
+      "autoPost": {
+        "every": 7,
+        "per": 2,
+        "time": "09:00"
       }
     },
     "scsml9z1": {
