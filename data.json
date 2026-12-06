@@ -22673,7 +22673,8 @@
         "every": 7,
         "per": 2,
         "time": "09:00",
-        "on": true
+        "on": true,
+        "fmt": "img"
       }
     },
     "shmtqys4": {
