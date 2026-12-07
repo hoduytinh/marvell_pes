@@ -1,5 +1,5 @@
 name: Auto (Slack)
-# 🤖 Auto bot (.github/scripts/auto-remind.js), every hour, for every system in systems.json:
+# 🤖 Auto bot (.github/scripts/auto-remind.js), twice an hour (:07 and :37), for every system in systems.json:
 #   📮 Post Round — seasons with auto post ON: the round planned for today is posted as a new message in the
 #                   webhook's channel (post day + match day recorded in the data file; thread link pasted by hand).
 #   🔔 Remind     — daily reminders ON: "Không thi đấu" (-1 : -1) submissions past the max day, then once a day after
@@ -9,7 +9,7 @@ name: Auto (Slack)
 # Webhook: the one saved in the app (⚙️ Setting); if none, the SLACK_WEBHOOK repository secret.
 on:
   schedule:
-    - cron: '7 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:

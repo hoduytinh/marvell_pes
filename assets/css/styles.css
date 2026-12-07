@@ -172,6 +172,14 @@ dialog::backdrop{background:rgba(2,6,23,.55);backdrop-filter:blur(3px);-webkit-b
 .ap-img-acts{margin-left:auto;display:flex;align-items:center;gap:10px}
 .ap-img-dlg img{display:block;max-width:100%;border:1px solid var(--border);border-radius:8px}
 .ap-img-url{font-size:12px;margin-top:6px;word-break:break-all}
+.ap-pick-dlg{width:min(720px,94vw)}
+.ap-pick-bar,.ap-pick-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ap-pick-foot{margin-top:10px}
+.ap-pick-foot .primary{margin-left:auto}
+.ap-pick-list{max-height:60vh;overflow:auto;margin-top:8px}
+.ap-pick-grp{border:1px solid var(--border);border-radius:8px;padding:6px 10px;margin:0 0 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px}
+.ap-pick-grp legend{padding:0 4px}
+.ap-pick-row{display:flex;align-items:center;gap:6px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){dialog[open],.hmenu-panel{animation:none}}
 /* Shared list search (dialogs) */
 .list-search-input{width:100%;box-sizing:border-box;padding:8px 10px;margin-bottom:10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)}

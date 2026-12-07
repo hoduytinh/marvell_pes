@@ -14,7 +14,7 @@
 //   Knock-out matches are never forfeited.
 // - Tagged "Không thi đấu" matches (-1 result or -1 : -1 awaiting approval) count as played (round can be complete);
 //   the reminders list them as a warning (both teams 0 pts), and the day after the max day a notice is posted.
-// - Daily auto run: the GitHub Actions bot (.github/workflows/auto-remind.yml, every hour) posts after `time`;
+// - Daily auto run: the GitHub Actions bot (.github/workflows/auto-remind.yml, twice an hour) posts after `time`;
 //   the browser of a logged-in visitor is only the fallback, AR_BOT_GRACE minutes later. Whoever is first claims the
 //   day in Firebase (remind/<system>/<YYYY-MM-DD>, create-only rule) so it is posted once a day.
 //   Without that Firebase rule only cloud writers post, using state.autoRemind.last as the lock.
@@ -440,7 +440,7 @@ function arStatusHtml(cfg){
     s = '✅ ' + arL('Hôm nay đã tự động gửi.', 'Auto-sent today.');
   else if(d.st === 'none' || d.st === 'denied')
     s = arAnyRemOn() ? '⏳ ' + arL('Hôm nay chưa gửi — bot GitHub sẽ gửi sau ', 'Not sent today — the GitHub bot posts after ') + cfg.time +
-        arL(' (kiểm tra mỗi giờ); dự phòng: người đăng nhập mở web sau ', ' (checks every hour); fallback: a logged-in visitor after ') + arAddMin(cfg.time, AR_BOT_GRACE)
+        arL(' (kiểm tra mỗi 30 phút); dự phòng: người đăng nhập mở web sau ', ' (checks every 30 minutes); fallback: a logged-in visitor after ') + arAddMin(cfg.time, AR_BOT_GRACE)
       : '⏸️ ' + arL('Nhắc tự động đang tắt ở mọi giải', 'Daily reminders are off for every season');
   else if(d.st === 'err') s = '⚠️ ' + arL('Không đọc được trạng thái hôm nay (mạng).', 'Cannot read today\'s status (network).');
   else s = '⏳ …';

@@ -1,4 +1,4 @@
-// 🤖 Auto bot (run by .github/workflows/auto-remind.yml every hour, Node 20, no dependencies).
+// 🤖 Auto bot (run by .github/workflows/auto-remind.yml twice an hour, Node 20, no dependencies).
 // Runs the app's own code (assets/js/features/auto-remind.js, auto-post.js + helpers, loaded in a Node vm with
 // DOM stubs) so the bot and the 🤖 Auto dialog always agree. Per system, every run:
 //   1. 📮 Post Round (seasons with auto post ON): the rounds planned for today (apDue, up to `per`) are posted after the season's time

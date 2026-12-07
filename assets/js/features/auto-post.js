@@ -13,7 +13,7 @@
 //   base + every days; up to `per` rounds share a day (a posted round of today / a later day still has room);
 //   never in the past (→ today); never on Saturday / Sunday (→ Monday); the next round counts
 //   from this one (cumulative).
-// - Auto post (GitHub Actions bot only, every hour): season ON, planned day = today, past the time.
+// - Auto post (GitHub Actions bot only, twice an hour): season ON, planned day = today, past the time.
 // - 📮 by hand: posted from this browser with the webhook. ↩️ only removes the "posted" mark (delete the message in Slack).
 // 📰 PesNews — random PesNews headlines (season-news.js) of a season posted into the Slack thread of a random
 //   round in progress of that season that has a thread link:
@@ -399,27 +399,96 @@ function apGhCommit(files, msg, pat, prog){
     });
   }, Promise.resolve()).then(function(){ return attempt(1); });
 }
-// 🖼️ Export: missing / outdated round images of the open seasons (all of them again when every image is current).
+// Why a round needs an export with colour th: none (no image) / old (round changed) / col (other colour) / ok.
+function apImgWhy(x, th){
+  var st = apImgState(x);
+  return !st ? 'none' : st === 'old' ? 'old' : (apImgRec(x).t || 'blue') !== th ? 'col' : 'ok';
+}
+var AP_IMG_WHY = { none: ['🚫', 'Chưa có hình', 'No image', 'off'], old: ['⚠️', 'Hình cũ', 'Outdated', 'high'], col: ['🎨', 'Khác màu', 'Other colour', 'normal'], ok: ['✅', 'Đã có', 'Up to date', 'off'] };
+// 🖼️ Export: picker dialog (rounds needing an export ticked, rounds with a current image unticked) → apImgRun.
 function apImgExport(){
   if(apImgBusy) return;
   if(!apImgAdmin() || typeof CloudSync === 'undefined' || !CloudSync.canPush() || !CloudSync.pat){
     alert(arL('Chỉ admin có quyền ghi GitHub (PAT, Cloud Sync) mới export được hình.', 'Only an admin with GitHub write access (PAT, Cloud Sync) can export images.'));
     return;
   }
-  var th = apImgTheme(), thTxt = apImgThemeTxt(th);
-  var all = apImgRounds(), todo = all.filter(function(x){ return apImgState(x) !== 'ok' || (apImgRec(x).t || 'blue') !== th; });
+  var th = apImgTheme(), all = apImgRounds();
   if(!all.length){ toast(arL('Không có vòng nào để export', 'No round to export')); return; }
-  var list = function(a){
-    var by = {}, order = [];
-    a.forEach(function(x){ var k = x.s.name || x.sid; if(!by[k]){ by[k] = []; order.push(k); } by[k].push(x.round); });
-    return order.map(function(k){ return '• ' + k + ': ' + by[k].join(', '); }).join('\n');
-  };
-  if(!todo.length){
-    if(!confirm(arL('Cả ' + all.length + ' vòng đã có hình mới nhất (màu ' + thTxt + '). Tạo lại toàn bộ?', 'All ' + all.length + ' rounds already have a current image (' + thTxt + '). Recreate them all?'))) return;
-    todo = all;
-  } else if(!confirm(arL('Export hình ' + todo.length + ' vòng lên GitHub (' + AP_IMG_DIR + '/, 1 commit), màu ' + thTxt + '?', 'Export the image of ' + todo.length + ' round(s) to GitHub (' + AP_IMG_DIR + '/, 1 commit), ' + thTxt + '?') +
-    (all.length > todo.length ? '\n' + arL((all.length - todo.length) + ' vòng đã có hình mới nhất → bỏ qua.', (all.length - todo.length) + ' round(s) already current → skipped.') : '') +
-    '\n\n' + list(todo))) return;
+  var d = document.getElementById('apImgPick');
+  if(!d){
+    d = document.createElement('dialog');
+    d.id = 'apImgPick';
+    d.className = 'ap-img-dlg ap-pick-dlg';
+    d.addEventListener('click', apImgPickClick);
+    d.addEventListener('change', apImgPickSync);
+    document.body.appendChild(d);
+  }
+  d._all = all;
+  d._th = th;
+  var groups = [], gi = {};
+  all.forEach(function(x, i){
+    if(!(x.sid in gi)){ gi[x.sid] = groups.length; groups.push({ name: x.s.name || x.sid, rows: [] }); }
+    groups[gi[x.sid]].rows.push(i);
+  });
+  var need = all.filter(function(x){ return apImgWhy(x, th) !== 'ok'; }).length;
+  d.innerHTML = '<div class="ap-img-head"><b>🖼️ ' + arL('Export hình các vòng', 'Export round images') + '</b> <span class="muted">' + arL('Màu', 'Colour') + ' ' + apImgThemeTxt(th) + '</span>' +
+      '<span class="ap-img-acts"><button type="button" class="ghost" data-ap-imgclose>✕</button></span></div>' +
+    '<div class="ap-pick-bar"><button type="button" class="ghost" data-ap-pk="need">' + arL('Chỉ vòng cần export', 'Only rounds needing export') + ' (' + need + ')</button>' +
+      '<button type="button" class="ghost" data-ap-pk="all">' + arL('Chọn tất cả', 'Select all') + ' (' + all.length + ')</button>' +
+      '<button type="button" class="ghost" data-ap-pk="none">' + arL('Bỏ chọn', 'Clear') + '</button></div>' +
+    '<div class="ap-pick-list">' + groups.map(function(g, k){
+      return '<fieldset class="ap-pick-grp"><legend><label><input type="checkbox" data-ap-pks="' + k + '"> <b>' + escapeHtml(g.name) + '</b></label></legend>' +
+        g.rows.map(function(i){
+          var x = all[i], w = apImgWhy(x, th), b = AP_IMG_WHY[w];
+          return '<label class="ap-pick-row"><input type="checkbox" data-ap-pki="' + i + '" data-ap-pkg="' + k + '"' + (w !== 'ok' ? ' checked' : '') + '> ' +
+            escapeHtml(apRoundTxt(x.round, false)) + ' <span class="ar-lv ar-lv-' + b[3] + '">' + b[0] + ' ' + arL(b[1], b[2]) + '</span></label>';
+        }).join('') + '</fieldset>';
+    }).join('') + '</div>' +
+    '<div class="ap-pick-foot"><span class="muted" data-ap-pkn></span>' +
+      '<button type="button" class="primary" data-ap-pkgo></button><button type="button" class="ghost" data-ap-imgclose>' + arL('Huỷ', 'Cancel') + '</button></div>';
+  apImgPickSync();
+  if(typeof d.showModal === 'function'){ if(!d.open) d.showModal(); } else d.setAttribute('open', '');
+}
+// Season boxes + count + Export button follow the ticked rounds.
+function apImgPickSync(e){
+  var d = document.getElementById('apImgPick');
+  if(!d) return;
+  var t = e && e.target;
+  if(t && t.hasAttribute && t.hasAttribute('data-ap-pks'))
+    d.querySelectorAll('[data-ap-pkg="' + t.getAttribute('data-ap-pks') + '"]').forEach(function(c){ c.checked = t.checked; });
+  d.querySelectorAll('[data-ap-pks]').forEach(function(s){
+    var cs = d.querySelectorAll('[data-ap-pkg="' + s.getAttribute('data-ap-pks') + '"]'), n = 0;
+    cs.forEach(function(c){ if(c.checked) n++; });
+    s.checked = n > 0 && n === cs.length;
+    s.indeterminate = n > 0 && n < cs.length;
+  });
+  var sel = d.querySelectorAll('[data-ap-pki]:checked').length, go = d.querySelector('[data-ap-pkgo]');
+  d.querySelector('[data-ap-pkn]').textContent = arL('Đã chọn ', 'Selected ') + sel + '/' + d._all.length + arL(' vòng · 1 commit lên ', ' round(s) · 1 commit to ') + AP_IMG_DIR + '/';
+  go.disabled = !sel;
+  go.textContent = '⬆️ Export ' + sel + arL(' vòng', ' round(s)');
+}
+function apImgPickClick(e){
+  var d = e.currentTarget, t = e.target;
+  if(t === d || t.closest('[data-ap-imgclose]')){ d.close(); return; }
+  var pk = t.closest('[data-ap-pk]');
+  if(pk){
+    var m = pk.getAttribute('data-ap-pk');
+    d.querySelectorAll('[data-ap-pki]').forEach(function(c){
+      c.checked = m === 'all' || (m === 'need' && apImgWhy(d._all[+c.getAttribute('data-ap-pki')], d._th) !== 'ok');
+    });
+    apImgPickSync();
+    return;
+  }
+  if(t.closest('[data-ap-pkgo]')){
+    var todo = [];
+    d.querySelectorAll('[data-ap-pki]:checked').forEach(function(c){ todo.push(d._all[+c.getAttribute('data-ap-pki')]); });
+    d.close();
+    if(todo.length) apImgRun(todo, d._th);
+  }
+}
+// Draws the rounds todo (colour th) → ONE commit → links saved in season.remind[round].img.
+function apImgRun(todo, th){
+  if(apImgBusy) return;
   var files = [], i = 0, ver = Date.now().toString(36), pat = CloudSync.pat;
   apImgBusy = '⏳';
   arRender();
@@ -658,8 +727,8 @@ function apPostBody(){
       '<label>' + arL('Ngôn ngữ tin post vòng', 'Round post language') + ' ' + apLangSel('data-apl-f data-ar-key="pl|lang"', le || apLang('post'), le ? '' : ' disabled') + '</label>' +
       '<span class="ar-setact">' + apBtns(!!le, '', 'plang') + '</span></div>' +
     (apImgAdmin() ? '<div class="ar-statusrow"><button type="button" class="primary" data-ap-imgexp' + (apImgBusy ? ' disabled' : '') +
-      arTip('Vẽ hình các vòng chưa có hình / hình cũ của mọi giải đang mở, lưu lên GitHub (' + AP_IMG_DIR + '/) và tự điền link vào cột "Hình"',
-        'Draw the missing / outdated round images of every open season, store them on GitHub (' + AP_IMG_DIR + '/) and fill in the "Image" column') + '>🖼️ ' +
+      arTip('Chọn các vòng cần vẽ hình (mặc định: chưa có hình / hình cũ / khác màu; vòng đã có hình bỏ chọn), lưu lên GitHub (' + AP_IMG_DIR + '/) và tự điền link vào cột "Hình"',
+        'Pick the rounds to draw (default: missing / outdated / other colour; rounds with a current image unticked), store them on GitHub (' + AP_IMG_DIR + '/) and fill in the "Image" column') + '>🖼️ ' +
       arL('Export hình các vòng', 'Export round images') + '</button> <label>' + arL('Màu hình', 'Image colour') + ' <select data-ap-theme data-no-search' + (apImgBusy ? ' disabled' : '') +
       arTip('Màu của hình khi export. Đổi màu rồi bấm Export → vẽ lại các vòng đang khác màu (hình cũ vẫn dùng để post tới lúc đó).',
         'Image colour used by the export. Change it then click Export → rounds in the other colour are redrawn (the old images are still posted until then).') + '>' +
