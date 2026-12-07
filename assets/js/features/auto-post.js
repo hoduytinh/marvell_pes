@@ -153,9 +153,18 @@ function apPad(v, n, side){
   var k = Math.max(0, n - Array.from(v).length), sp = new Array(k + 1).join(' ');
   return side === 'l' ? sp + v : v + sp;
 }
+// Round label in the post language: "V9" → "Vòng 9" / "Round 9"; "Vòng bảng · L4" → "Group stage · Round 4" (en), …
+function apRoundTxt(rd, en){
+  var r = String(rd || ''), w = en ? 'Round ' : 'Vòng ', m;
+  if((m = /^((?:Swiss|WB|LB) )?V(\d+)$/.exec(r))) return (m[1] || '') + w + m[2];
+  if(!en) return r;
+  return r.replace(/^Vòng bảng · L(\d+)$/, 'Group stage · Round $1').replace(/^Vòng (\d+)$/, 'Round $1').replace(/^Bảng /, 'Group ')
+    .replace(/Chung kết tổng/, 'Grand final').replace(/Chung kết/, 'Final').replace(/Bán kết/, 'Semi-finals').replace(/Tứ kết/, 'Quarter-finals')
+    .replace(/Tranh hạng (ba|3)/i, 'Third place');
+}
 function apMsg(x, date){
   var en = apLang('post') === 'en', t = x.s.teams || [], rk = apRanks(x.s), max = x.maxSet || arAutoMax(date);
-  var title = '[' + (x.s.name || x.sid) + '] ' + x.round;
+  var title = '[' + (x.s.name || x.sid) + '] ' + apRoundTxt(x.round, en);
   var nm = function(i){ return String(t[i] == null ? '#' + (i + 1) : t[i]).trim().replace(/`/g, '\''); };
   var rs = function(i, m){ return rk[i] && !m.ko ? '#' + rk[i] : ''; };
   var ms = x.list || [], wN = 0, wR = 0;
@@ -212,7 +221,7 @@ function apGroups(ms){
 // season.remind[round].img = {u: raw.githubusercontent URL ?v=<export time>, h: apImgHash, at (ms)}.
 // The image is current while its hash (fixtures, team / season names, language) matches; otherwise ⚠️ and the
 // round is posted as text until the next export (which only redraws missing / outdated rounds).
-var AP_IMG_V = 1, AP_IMG_DIR = 'Round_data', AP_IMG_FONT = '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
+var AP_IMG_V = 2, AP_IMG_DIR = 'Round_data', AP_IMG_FONT = '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
 var apImgBusy = '', apImgCache = {};
 function apImgHash(x){
   var t = x.s.teams || [], h = 2166136261;
@@ -246,16 +255,28 @@ function apImgLoad(src){
   }
   return apImgCache[url];
 }
+// Image colours (export option, state.autoRemind.post.theme): 'blue' (default) | 'white'.
+var AP_IMG_THEMES = {
+  blue: { bg0: '#13265a', bg1: '#0b1533', txt: '#e7eeff', sub: '#8fb0dd', acc: '#38bdf8', acc0: 'rgba(56,189,248,0)', vs: 'rgba(56,189,248,0.16)',
+    row1: '#152a5e', row2: '#112250', line: '#24467a', num: '#7ba7d9', lg: '#1e3a5f', lgTxt: '#9fc3ee' },
+  white: { bg0: '#ffffff', bg1: '#eef3fa', txt: '#0f1e3d', sub: '#5b6b85', acc: '#1d6fd6', acc0: 'rgba(29,111,214,0)', vs: 'rgba(29,111,214,0.12)',
+    row1: '#f5f8fd', row2: '#ffffff', line: '#d3dceb', num: '#6b7c99', lg: '#e3ebf7', lgTxt: '#1d6fd6' }
+};
+function apImgTheme(){
+  var c = ((typeof state !== 'undefined' && state && state.autoRemind) || {}).post || {};
+  return c.theme === 'white' ? 'white' : 'blue';
+}
+function apImgThemeTxt(v){ return v === 'white' ? arL('⬜ Trắng', '⬜ White') : arL('🟦 Xanh', '🟦 Blue'); }
 // Canvas of a round (800 × n CSS px drawn at 1.5× → 1200 px wide).
 function apImgDraw(x, logos, slogo){
-  var en = apLang('post') === 'en', t = x.s.teams || [], ms = x.list || [], G = apGroups(ms);
+  var en = apLang('post') === 'en', t = x.s.teams || [], ms = x.list || [], G = apGroups(ms), K = AP_IMG_THEMES[apImgTheme()];
   var W = 800, P = 28, HEAD = 78, RH = 54, GAP = 8, GH = 36, LS = 34, S = 1.5, cx = W / 2;
   var H = P + HEAD + 18 + G.groups.reduce(function(a, g){ return a + (g ? GH : 0) + G.by[g].length * (RH + GAP); }, 0) + 30 + 12;
   var cv = document.createElement('canvas'), c = cv.getContext('2d');
   cv.width = Math.round(W * S); cv.height = Math.round(H * S);
   c.scale(S, S);
   var bg = c.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#13265a'); bg.addColorStop(1, '#0b1533');
+  bg.addColorStop(0, K.bg0); bg.addColorStop(1, K.bg1);
   c.fillStyle = bg; c.fillRect(0, 0, W, H);
   c.textBaseline = 'middle';
   var nm = function(i){ return String(t[i] == null ? '#' + (i + 1) : t[i]).trim(); };
@@ -276,29 +297,29 @@ function apImgDraw(x, logos, slogo){
       c.drawImage(im, x0 + (sz - w) / 2, y0 + (sz - h) / 2, w, h);
       return;
     }
-    c.fillStyle = '#1e3a5f'; c.beginPath(); c.arc(x0 + sz / 2, y0 + sz / 2, sz / 2, 0, Math.PI * 2); c.fill();
-    font('700', Math.round(sz * 0.45)); c.fillStyle = '#9fc3ee'; c.textAlign = 'center';
+    c.fillStyle = K.lg; c.beginPath(); c.arc(x0 + sz / 2, y0 + sz / 2, sz / 2, 0, Math.PI * 2); c.fill();
+    font('700', Math.round(sz * 0.45)); c.fillStyle = K.lgTxt; c.textAlign = 'center';
     c.fillText((Array.from(String(name || '?'))[0] || '?').toUpperCase(), x0 + sz / 2, y0 + sz / 2 + 1);
   };
   // Header: season logo, season name, round, match count.
   var tx = P;
   if(slogo){ logo(slogo, P, P + 6, 62); tx = P + 76; }
-  font('600', 15); c.textAlign = 'right'; c.fillStyle = '#8fb0dd';
+  font('600', 15); c.textAlign = 'right'; c.fillStyle = K.sub;
   var cnt = ms.length + (en ? (ms.length > 1 ? ' matches' : ' match') : ' trận');
   c.fillText(cnt, W - P, P + 22);
   var cw = c.measureText(cnt).width;
-  font('700', 26); c.textAlign = 'left'; c.fillStyle = '#e7eeff';
+  font('700', 26); c.textAlign = 'left'; c.fillStyle = K.txt;
   c.fillText(fit(String(x.s.name || x.sid), W - tx - P - cw - 16), tx, P + 22);
-  font('700', 21); c.fillStyle = '#38bdf8';
-  c.fillText(fit(String(x.round), W - tx - P), tx, P + 56);
+  font('700', 21); c.fillStyle = K.acc;
+  c.fillText(fit(apRoundTxt(x.round, en), W - tx - P), tx, P + 56);
   var y = P + HEAD, ln = c.createLinearGradient(P, 0, W - P, 0);
-  ln.addColorStop(0, '#38bdf8'); ln.addColorStop(1, 'rgba(56,189,248,0)');
+  ln.addColorStop(0, K.acc); ln.addColorStop(1, K.acc0);
   c.fillStyle = ln; c.fillRect(P, y, W - 2 * P, 3);
   y += 18;
   var n = 0, hx = cx - 36 - LS, ax = cx + 36;
   G.groups.forEach(function(g){
     if(g){
-      font('700', 18); c.textAlign = 'left'; c.fillStyle = '#38bdf8';
+      font('700', 18); c.textAlign = 'left'; c.fillStyle = K.acc;
       c.fillText((en ? 'Group ' : 'Bảng ') + g, P + 4, y + GH / 2 - 3);
       y += GH;
     }
@@ -306,23 +327,23 @@ function apImgDraw(x, logos, slogo){
       var my = y + RH / 2, hn = nm(m.home), an = nm(m.away);
       n++;
       rr(P, y, W - 2 * P, RH, 12);
-      c.fillStyle = n % 2 ? '#152a5e' : '#112250'; c.fill();
-      c.strokeStyle = '#24467a'; c.lineWidth = 1; c.stroke();
-      font('700', 15); c.textAlign = 'left'; c.fillStyle = '#7ba7d9';
+      c.fillStyle = n % 2 ? K.row1 : K.row2; c.fill();
+      c.strokeStyle = K.line; c.lineWidth = 1; c.stroke();
+      font('700', 15); c.textAlign = 'left'; c.fillStyle = K.num;
       c.fillText((n < 10 ? '0' : '') + n, P + 16, my + 1);
       rr(cx - 24, my - 14, 48, 28, 14);
-      c.fillStyle = 'rgba(56,189,248,0.16)'; c.fill();
-      font('800', 14); c.textAlign = 'center'; c.fillStyle = '#38bdf8';
+      c.fillStyle = K.vs; c.fill();
+      font('800', 14); c.textAlign = 'center'; c.fillStyle = K.acc;
       c.fillText('VS', cx, my + 1);
       logo(logos[m.home], hx, my - LS / 2, LS, hn);
       logo(logos[m.away], ax, my - LS / 2, LS, an);
-      font('700', 19); c.fillStyle = '#e7eeff';
+      font('700', 19); c.fillStyle = K.txt;
       c.textAlign = 'right'; c.fillText(fit(hn, hx - 12 - (P + 52)), hx - 12, my + 1);
       c.textAlign = 'left'; c.fillText(fit(an, W - P - 16 - (ax + LS + 12)), ax + LS + 12, my + 1);
       y += RH + GAP;
     });
   });
-  font('500', 13); c.textAlign = 'right'; c.fillStyle = '#7ba7d9';
+  font('500', 13); c.textAlign = 'right'; c.fillStyle = K.num;
   c.fillText((en ? 'Submit results: ' : 'Submit kết quả: ') + AP_WEB.replace(/^https?:\/\//, '').replace(/\/$/, ''), W - P, y + 12);
   return cv;
 }
@@ -385,7 +406,8 @@ function apImgExport(){
     alert(arL('Chỉ admin có quyền ghi GitHub (PAT, Cloud Sync) mới export được hình.', 'Only an admin with GitHub write access (PAT, Cloud Sync) can export images.'));
     return;
   }
-  var all = apImgRounds(), todo = all.filter(function(x){ return apImgState(x) !== 'ok'; });
+  var th = apImgTheme(), thTxt = apImgThemeTxt(th);
+  var all = apImgRounds(), todo = all.filter(function(x){ return apImgState(x) !== 'ok' || (apImgRec(x).t || 'blue') !== th; });
   if(!all.length){ toast(arL('Không có vòng nào để export', 'No round to export')); return; }
   var list = function(a){
     var by = {}, order = [];
@@ -393,9 +415,9 @@ function apImgExport(){
     return order.map(function(k){ return '• ' + k + ': ' + by[k].join(', '); }).join('\n');
   };
   if(!todo.length){
-    if(!confirm(arL('Cả ' + all.length + ' vòng đã có hình mới nhất. Tạo lại toàn bộ?', 'All ' + all.length + ' rounds already have a current image. Recreate them all?'))) return;
+    if(!confirm(arL('Cả ' + all.length + ' vòng đã có hình mới nhất (màu ' + thTxt + '). Tạo lại toàn bộ?', 'All ' + all.length + ' rounds already have a current image (' + thTxt + '). Recreate them all?'))) return;
     todo = all;
-  } else if(!confirm(arL('Export hình ' + todo.length + ' vòng lên GitHub (' + AP_IMG_DIR + '/, 1 commit)?', 'Export the image of ' + todo.length + ' round(s) to GitHub (' + AP_IMG_DIR + '/, 1 commit)?') +
+  } else if(!confirm(arL('Export hình ' + todo.length + ' vòng lên GitHub (' + AP_IMG_DIR + '/, 1 commit), màu ' + thTxt + '?', 'Export the image of ' + todo.length + ' round(s) to GitHub (' + AP_IMG_DIR + '/, 1 commit), ' + thTxt + '?') +
     (all.length > todo.length ? '\n' + arL((all.length - todo.length) + ' vòng đã có hình mới nhất → bỏ qua.', (all.length - todo.length) + ' round(s) already current → skipped.') : '') +
     '\n\n' + list(todo))) return;
   var files = [], i = 0, ver = Date.now().toString(36), pat = CloudSync.pat;
@@ -417,7 +439,7 @@ function apImgExport(){
       if(!s) return;
       if(!s.remind || typeof s.remind !== 'object') s.remind = {};
       var r = s.remind[f.round] || (s.remind[f.round] = {});
-      r.img = { u: ghRawFileUrl(f.path) + '?v=' + ver, h: f.h, at: at };
+      r.img = { u: ghRawFileUrl(f.path) + '?v=' + ver, h: f.h, at: at, t: th };
     });
     saveAll();
     toast('🖼️ ' + arL('Đã export hình ', 'Exported the images of ') + files.length + arL(' vòng', ' round(s)'));
@@ -638,11 +660,12 @@ function apPostBody(){
     (apImgAdmin() ? '<div class="ar-statusrow"><button type="button" class="primary" data-ap-imgexp' + (apImgBusy ? ' disabled' : '') +
       arTip('Vẽ hình các vòng chưa có hình / hình cũ của mọi giải đang mở, lưu lên GitHub (' + AP_IMG_DIR + '/) và tự điền link vào cột "Hình"',
         'Draw the missing / outdated round images of every open season, store them on GitHub (' + AP_IMG_DIR + '/) and fill in the "Image" column') + '>🖼️ ' +
-      arL('Export hình các vòng', 'Export round images') + '</button> <span class="muted" data-ap-imgprog>' + escapeHtml(apImgBusy) + '</span></div>' : '') +
+      arL('Export hình các vòng', 'Export round images') + '</button> <label>' + arL('Màu hình', 'Image colour') + ' <select data-ap-theme data-no-search' + (apImgBusy ? ' disabled' : '') +
+      arTip('Màu của hình khi export. Đổi màu rồi bấm Export → vẽ lại các vòng đang khác màu (hình cũ vẫn dùng để post tới lúc đó).',
+        'Image colour used by the export. Change it then click Export → rounds in the other colour are redrawn (the old images are still posted until then).') + '>' +
+      ['blue', 'white'].map(function(v){ return '<option value="' + v + '"' + (apImgTheme() === v ? ' selected' : '') + '>' + apImgThemeTxt(v) + '</option>'; }).join('') +
+      '</select></label> <span class="muted" data-ap-imgprog>' + escapeHtml(apImgBusy) + '</span></div>' : '') +
     (arCfg().hook ? '' : '<div class="ar-help">⚠️ ' + arL('Chưa có Slack webhook → cài ở tab ⚙️ Setting (bot GitHub có thể dùng secret SLACK_WEBHOOK).', 'No Slack webhook → set it in the ⚙️ Setting tab (the GitHub bot may use the SLACK_WEBHOOK secret).') + '</div>') +
-    '<div class="ar-help muted">' + arL(
-      'Mỗi giải bật "Tự động post" sẽ được bot GitHub Actions (kiểm tra mỗi giờ) post từng vòng thành tin MỚI trong kênh của webhook: "[Tên giải] Vòng" in đậm + @channel (tag cả kênh) + ngày thi đấu / hạn chót (ngày thi đấu + số ngày "Không thi đấu" bên 🔔 Remind) + các cặp đấu (chỉ lịch, không kèm tỉ số) dạng Text hoặc Hình ảnh ("Kiểu post" của giải; Hình ảnh = hình của vòng ở cột "Hình", admin tạo bằng "🖼️ Export hình các vòng" → lưu ở GitHub Round_data/[giải]/[vòng].png; vòng chưa có hình hoặc hình cũ vì vòng đã đổi → post Text) + link web gửi kết quả, rồi ghi lại ngày post. Webhook không trả về link tin nhắn: tự copy link tin (Slack → ⋮ → Copy link) dán vào "Link thread Slack" của vòng ở tab 🔔 Remind → nhắc nhở và PesNews trả lời vào thread đó. Ngày post = ngày thi đấu: mỗi lần post "Số vòng mỗi lần post" vòng cùng lúc, lần sau = ngày của vòng đã post/đã đá gần nhất + số ngày cài đặt (cộng dồn), không bao giờ là ngày quá khứ, rơi vào Thứ 7 / Chủ nhật thì dời sang thứ 2; sửa tay ngày từng vòng được (sửa ở đây hay bên 🔔 Remind là một). 📮 = post tay ngay từ trình duyệt này, ↩️ = bỏ đánh dấu "đã post" (tin trên Slack phải xoá tay).',
-      'Each season with "Auto post" ON gets its rounds posted by the GitHub Actions bot (checks every hour) as a NEW message in the webhook\'s channel: "[Season] Round" in bold + @channel (tags the whole channel) + match day / last day (match day + the "Not played" days of 🔔 Remind) + the fixtures (schedule only, no scores) as Text or Image (the season\'s "Post type"; Image = the round image of the "Image" column, made by an admin with "🖼️ Export round images" → stored on GitHub in Round_data/[season]/[round].png; a round without an image or with an outdated one because the round changed → Text) + the web link to submit results, and the post day is recorded. A webhook returns no message link: copy the message link yourself (Slack → ⋮ → Copy link) into the round\'s "Slack thread link" in the 🔔 Remind tab → reminders and PesNews reply in that thread. Post day = match day: each post sends "Rounds per post" rounds together, the next post = day of the last posted / started round + the set days (cumulative), never in the past, Saturday / Sunday → Monday; each round\'s day can be set by hand (same field as in 🔔 Remind). 📮 = post now from this browser, ↩️ = remove the "posted" mark (delete the Slack message by hand).') + '</div>' +
     (seasons || '<div class="muted">' + arL('Không có giải đang mở.', 'No open season.') + '</div>');
 }
 
@@ -669,9 +692,6 @@ function apNewsBody(){
       '<label>' + arL('đến', 'to') + ' <input type="time" data-apw-f="to" data-ar-key="nw|to"' + wdis + ' value="' + escapeHtml(wv.to) + '"></label>' +
       '<label>' + arL('Ngôn ngữ tin PesNews', 'PesNews language') + ' ' + apLangSel('data-apw-f="lang" data-ar-key="nw|lang"', w ? w.lang : apLang('news'), wdis) + '</label>' +
       '<span class="ar-setact">' + apBtns(!!w, '', 'win') + '</span></div>' +
-    '<div class="ar-help muted">' + arL(
-      'Mỗi ngày, với mỗi giải đang BẬT, bot GitHub Actions (chạy mỗi giờ) chọn ngẫu nhiên các giờ post trong khung giờ trên (Lượt/ngày), mỗi lượt post một số tin PesNews ngẫu nhiên của giải (Tin/lượt, không lặp tin trong ngày) vào thread Slack của 1 vòng đang đá có link thread (chọn ngẫu nhiên). Post đủ số lượt thì ngừng tới hôm sau. Thứ 7 và Chủ nhật không post. Không có vòng đang đá nào có link thread → lượt đó không post thật nhưng vẫn được tính. Cột "Hôm nay": giờ post — ✅ đã tới lượt, ⏳ chưa tới.',
-      'Every day, for each season ON, the GitHub Actions bot (runs every hour) picks random post times inside the window above (Posts/day); each post puts some random PesNews headlines of the season (News/post, no repeat within the day) into the Slack thread of a random round in progress that has a thread link. Once all posts are done it stops until the next day. Nothing on Saturday / Sunday. No round in progress with a thread link → that post is not really sent but still counted. "Today" column: post times — ✅ done, ⏳ not yet.') + '</div>' +
     (rows ? '<div class="ar-scroll"><table class="ar-table"><thead><tr><th>' + arL('Giải', 'Season') + '</th><th>Auto</th><th>' + arL('Tin/lượt', 'News/post') + '</th><th>' +
       arL('Lượt/ngày', 'Posts/day') + '</th><th>' + arL('Thread đang đá', 'Live threads') + '</th><th>' + arL('Hôm nay ', 'Today ') + apDm(today) + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
       : '<div class="muted">' + arL('Không có giải đang mở.', 'No open season.') + '</div>');
@@ -864,6 +884,12 @@ function apInput(e){
   f = t.getAttribute('data-apw-f');
   if(f){ if(apWinEdit) apWinEdit[f] = t.value; return true; }
   if(t.hasAttribute('data-apl-f')){ if(apLangEdit) apLangEdit = t.value; return true; }
+  if(t.hasAttribute('data-ap-theme')){
+    var pc = state.autoRemind || (state.autoRemind = {});
+    pc.post = Object.assign({}, pc.post, { theme: t.value === 'white' ? 'white' : 'blue' });
+    saveAll();
+    return true;
+  }
   if(t.hasAttribute('data-ap-rdate')){
     var k = sid + '|' + t.getAttribute('data-ap-round');
     if(apEdit[k] != null) apEdit[k] = t.value;

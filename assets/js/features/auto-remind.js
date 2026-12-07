@@ -436,11 +436,9 @@ function arStatusHtml(cfg){
   if(d.st === 'data' && d.data)
     s = '✅ ' + arL('Hôm nay đã tự động gửi', 'Auto-sent today') + (d.data.ts ? ' ' + arL('lúc ', 'at ') + arHHMM(d.data.ts) : '') +
       ' · ' + escapeHtml(String(d.data.by || '?')) + (d.data.n ? ' · ' + d.data.n + arL(' vòng', ' round(s)') : '');
-  else if(d.st === 'denied')
-    s = (cfg.last === today ? '✅ ' + arL('Hôm nay đã tự động gửi.', 'Auto-sent today.') + ' ' : '') +
-      '⚠️ ' + arL('Firebase chưa cho phép nhánh "remind" → chỉ tài khoản có quyền ghi dữ liệu mới tự gửi được.',
-        'Firebase rules do not allow "remind" yet → only accounts that can write data auto-send.');
-  else if(d.st === 'none')
+  else if(d.st === 'denied' && cfg.last === today)
+    s = '✅ ' + arL('Hôm nay đã tự động gửi.', 'Auto-sent today.');
+  else if(d.st === 'none' || d.st === 'denied')
     s = arAnyRemOn() ? '⏳ ' + arL('Hôm nay chưa gửi — bot GitHub sẽ gửi sau ', 'Not sent today — the GitHub bot posts after ') + cfg.time +
         arL(' (kiểm tra mỗi giờ); dự phòng: người đăng nhập mở web sau ', ' (checks every hour); fallback: a logged-in visitor after ') + arAddMin(cfg.time, AR_BOT_GRACE)
       : '⏸️ ' + arL('Nhắc tự động đang tắt ở mọi giải', 'Daily reminders are off for every season');
@@ -532,10 +530,7 @@ function arSetTabHtml(cfg){
             '<button type="button" class="ghost" data-ar-hook-cancel' + arTip('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
           : '<span class="ar-lv ' + (hk ? 'ar-lv-normal">✅ ' + arL('Đã cài', 'Set') : 'ar-lv-urgent">⚠️ ' + arL('Chưa có', 'Missing')) + '</span>' +
             '<button type="button" class="ghost" data-ar-hook-edit' + arTip('Sửa webhook', 'Edit webhook') + '>✏️</button>') + '</div>' +
-    '</div>' +
-    '<div class="ar-help muted">' + arL(
-      'Webhook Slack dùng chung cho 🔔 Remind, 📮 Post Round và 📰 PesNews. Mỗi webhook gắn với 1 kênh (chọn khi tạo webhook): 📮 Post Round post tin mới thẳng vào kênh đó; 🔔 Remind và 📰 PesNews trả lời vào thread của vòng (link thread phải nằm trong kênh của webhook; vòng chưa có link thread thì không post). Webhook chỉ được làm rối trong file dữ liệu công khai, không phải bí mật thật; để trống thì bot GitHub dùng secret SLACK_WEBHOOK (khi đó trình duyệt không post tay được).',
-      'Slack webhook shared by 🔔 Remind, 📮 Post Round and 📰 PesNews. A webhook belongs to one channel (picked when it was created): 📮 Post Round posts new messages straight into that channel; 🔔 Remind and 📰 PesNews reply in the round\'s thread (the thread link must be in the webhook\'s channel; rounds without a thread link are not posted). The webhook is only obfuscated in the public data file, not a real secret; leave it empty and the GitHub bot uses the SLACK_WEBHOOK secret (the browser then cannot post by hand).') + '</div>';
+    '</div>';
 }
 
 function arBodyHtml(){
@@ -570,9 +565,6 @@ function arBodyHtml(){
         : '<button type="button" class="ghost" data-ar-set-edit' + tipH('Sửa cài đặt', 'Edit settings') + '>✏️</button>') + '</span>' +
     '</div>' +
     (cfg.hook ? '' : '<div class="ar-help">⚠️ ' + arL('Chưa có Slack webhook → cài ở tab ⚙️ Setting.', 'No Slack webhook → set it in the ⚙️ Setting tab.') + '</div>') +
-    '<div class="ar-help muted">' + arL(
-      'Mỗi ngày sau giờ trên, bot GitHub Actions (chạy mỗi giờ, không cần ai mở web; nếu bot chưa gửi được thì 2 giờ sau người đăng nhập đầu tiên mở web sẽ gửi thay) kiểm tra các vòng đang đá (đã có ≥1 tỉ số, link thread Slack hoặc đã tới ngày thi đấu, chưa xong) đã có ngày thi đấu và trễ tới mức nhắc, rồi gửi Slack nhắc các trận chưa đá: mức Normal và High mỗi mức nhắc 1 lần, mức Urgent nhắc mỗi ngày 1 lần. Vòng có link thread sẽ được trả lời vào thread đó (Slack → tin nhắn gốc → ⋮ → Copy link; thread phải nằm trong kênh của webhook); vòng chưa có link thread thì KHÔNG post lên Slack nhưng vẫn tính là đã nhắc. Người chơi có Slack ID (Team Master List) sẽ được tag trực tiếp. Nhập link thread khi chưa có ngày thi đấu → tự điền ngày hôm nay (sửa tay được). Ngày tối đa mặc định = ngày thi đấu + số ngày "Không thi đấu" (sửa tay từng vòng được). Khi nhắc tự động BẬT, qua ngày tối đa mà trận chưa đá → Không thi đấu: tự gửi kết quả -1 : -1 lên chờ duyệt (đội -1 thua, 0đ; -1 : -1 cả 2 đội 0đ; không áp dụng cho trận loại trực tiếp).',
-      'Every day after the time above, the GitHub Actions bot (runs every hour, nobody needs to open the site; if it could not post, the first logged-in visitor 2 hours later posts instead) checks the rounds in progress (≥1 score, a Slack thread link or match day reached, not finished) that have a match day and are late enough, then posts a Slack reminder of the unplayed matches: Normal and High once each, Urgent once every day. Rounds with a thread link get a reply in that thread (Slack → parent message → ⋮ → Copy link; the thread must be in the webhook\'s channel); rounds without a thread link are NOT posted but still count as reminded. Players with a Slack ID (Team Master List) are tagged directly. Entering a thread link with no match day fills in today (editable). Default max day = match day + the "Not played" days (editable per round). With daily reminders ON, matches still unplayed after the max day become Not played: a -1 : -1 result is submitted for approval (the -1 side loses, 0 pts; -1 : -1 = 0 pts each; not for knock-out matches).') + '</div>' +
     (seasons || '<div class="muted">' + arL('Không có vòng nào chưa xong ở các giải đang mở.', 'No unfinished round in the open seasons.') + '</div>');
 }
 
