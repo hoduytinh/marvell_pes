@@ -28521,7 +28521,8 @@
     "on": true,
     "last": "2026-12-05",
     "post": {
-      "lang": "en"
+      "lang": "en",
+      "theme": "white"
     }
   },
   "slackIds": {
