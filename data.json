@@ -28701,6 +28701,73 @@
         "leaders",
         "table"
       ]
+    },
+    "wkLog": {
+      "wmxd0ve71": {
+        "id": "wmxd0ve71",
+        "no": 1,
+        "at": 1796633007643,
+        "by": "admin",
+        "day": "2026-12-07",
+        "from": 1796028152221,
+        "to": 1796632952221,
+        "sids": [
+          "s87qc63r",
+          "s4fvc53z",
+          "scsml9z1"
+        ],
+        "secs": [
+          "bottom",
+          "odds",
+          "elo",
+          "upset",
+          "wall",
+          "match",
+          "busy",
+          "attack",
+          "flop",
+          "gossip"
+        ],
+        "title": "Địa chấn! Vi quật ngã Tùng Mai",
+        "img": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/PesNews_Weekly/2026-12-07_1542_N1.jpg",
+        "slack": "",
+        "rk": {
+          "s4fvc53z": [
+            1,
+            4,
+            2,
+            6,
+            7,
+            0,
+            5,
+            8,
+            10,
+            3,
+            9,
+            11
+          ],
+          "scsml9z1": [
+            2,
+            1,
+            13,
+            3,
+            8,
+            12,
+            9,
+            0,
+            10,
+            4,
+            6,
+            5,
+            14,
+            11,
+            7
+          ]
+        },
+        "n": 28,
+        "g": 91,
+        "path": "PesNews_Weekly/2026-12-07_1542_N1.jpg"
+      }
     }
   },
   "slackIds": {
