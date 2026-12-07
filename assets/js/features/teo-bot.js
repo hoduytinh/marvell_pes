@@ -197,7 +197,7 @@ function teoTest(){
   teoTesting = true;
   arRender();
   teoBotAsk(arL('Ai đang dẫn đầu Elo? Trả lời 1 câu.', 'Who leads the Elo table? One sentence.'), 'Admin', [], c)
-    .then(function(r){ teoTestMsg = '✅ ' + (r.model || '') + ' · ' + ((Date.now() - t0) / 1000).toFixed(1) + 's · ' + arL('dữ liệu ', 'data ') + Math.round(r.ctx / 1000) + 'k ' + arL('ký tự', 'chars') + ' (≈' + Math.round(r.ctx / 3500) + 'k token) · ' + r.answer.slice(0, 200); },
+    .then(function(r){ teoTestMsg = (teoEdit && !teoBotOn() ? '⚠️ ' + arL('Chưa lưu – tick Bật rồi bấm 💾 thì chat mới dùng được. ', 'Not saved – tick On and press 💾 to use it in the chat. ') : '') + '✅ ' + (r.model || '') + ' · ' + ((Date.now() - t0) / 1000).toFixed(1) + 's · ' + arL('dữ liệu ', 'data ') + Math.round(r.ctx / 1000) + 'k ' + arL('ký tự', 'chars') + ' (≈' + Math.round(r.ctx / 3500) + 'k token) · ' + r.answer.slice(0, 200); },
       function(e){ teoTestMsg = '❌ ' + teoBotErr(e); })
     .then(function(){ teoTesting = false; arRender(); });
 }

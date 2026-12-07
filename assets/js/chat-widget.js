@@ -589,9 +589,13 @@
         textEl.value = '';
         emojiBarEl.classList.remove('open');
         atHintEl.classList.remove('show');
-        if(teoOn() && TEO_AT_RE.test(text)) {
-          lastList = lastList.concat([{ name: name, text: text, ts: Date.now() }]);
-          askTeo(name, text);
+        if(TEO_AT_RE.test(text)) {
+          if(teoOn()) {
+            lastList = lastList.concat([{ name: name, text: text, ts: Date.now() }]);
+            askTeo(name, text);
+          } else noticeEl.textContent = typeof window.teoBotOn === 'function'
+            ? '🤖 TeoRobot chưa bật (admin: 🤖 Auto → ⚙️ Setting → 🤖 TeoRobot → ✏️, tick Bật, dán Worker URL, bấm 💾).'
+            : '🤖 TeoRobot chưa có trên bản web này (tải lại trang).';
         }
         refreshMessages(true);
       }).catch(function(err){
