@@ -180,11 +180,11 @@
 
   function fetchMessages() {
     if(!backendReady()) return Promise.reject(new Error('not-configured'));
-    var url = baseUrl() + '.json?limitToLast=' + CHAT_CONFIG.maxMessages + '&orderBy=%22ts%22';
-    // orderBy requires an index rule; fall back to plain fetch if it fails.
+    // "$key" needs no index rule (push keys are chronological); fall back to plain fetch if it fails.
+    var url = baseUrl() + '.json?orderBy=%22%24key%22&limitToLast=' + CHAT_CONFIG.maxMessages;
     return fetch(url).then(function(r){
       if(!r.ok) {
-        // Retry without orderBy (no index configured)
+        // Retry without orderBy
         return fetch(baseUrl() + '.json').then(function(r2){
           if(!r2.ok) throw new Error('HTTP ' + r2.status);
           return r2.json();
