@@ -51,9 +51,19 @@ var AW_BASE = [
   { k: 'leaders', vi: 'Dẫn đầu các giải', en: 'Leaders', tv: 'Đội dẫn đầu / vô địch từng giải (cột phải)', te: 'Leader / champion of each season (right column)' },
   { k: 'table', vi: 'BXH / cửa vô địch', en: 'Standings / odds', tv: 'Mỗi giải: BXH (▲▼ so với số trước), hoặc top 2 vòng bảng, hoặc cửa vô địch', te: 'Per season: standings (▲▼ vs the previous edition), group top 2 or title odds' },
   { k: 'res', vi: 'Kết quả trong kỳ', en: 'Results', tv: 'Mỗi giải: kết quả các trận trong kỳ', te: 'Per season: results of the period' },
-  { k: 'fix', vi: 'Lịch tới', en: 'Next fixtures', tv: 'Mỗi giải: các trận của vòng tới', te: 'Per season: matches of the next round' }
+  { k: 'fix', vi: 'Lịch tới', en: 'Next fixtures', tv: 'Mỗi giải: các trận của vòng tới', te: 'Per season: matches of the next round' },
+  { k: 'over', vi: 'Nhận định tổng quan (AI)', en: 'Overview (AI)', ai: true,
+    tv: 'AI tự viết nhận định về tất cả các giải theo prompt bên dưới. Chỉ có khi 🗞️ Weekly = 🤖 AI (tab ⚙️ Setting) và AI viết đúng dữ liệu.',
+    te: 'The AI writes an overview of all competitions from the prompt below. Only when 🗞️ Weekly = 🤖 AI (⚙️ Setting tab) and the AI passes the fact checks.' },
+  { k: 'fun', vi: 'Góc hài hước (AI)', en: 'Fun corner (AI)', ai: true,
+    tv: 'AI viết mẩu chuyện vui / châm biếm nhẹ về kỳ này theo prompt bên dưới. Chỉ có khi 🗞️ Weekly = 🤖 AI và AI viết đúng dữ liệu.',
+    te: 'The AI writes a light-hearted piece about the period from the prompt below. Only when 🗞️ Weekly = 🤖 AI and the AI passes the fact checks.' }
 ];
 var AW_BASE_OPT = AW_BASE.filter(function(x){ return !x.fixed; }).map(function(x){ return x.k; });
+// Editor's briefs of the AI parts (state.autoRemind.weekly.pOver / pFun; empty = these defaults).
+var AW_P_MAX = 2000;
+var AW_P_OVER = 'Nhận định tổng quan tất cả các giải như một chuyên gia bình luận: cuộc đua vô địch, ai đang lên, ai đang hụt hơi, trận đáng chú ý nhất kỳ qua và điều cần theo dõi kỳ tới. Sắc sảo, có chút hài hước. 2-3 đoạn ngắn.';
+var AW_P_FUN = 'Góc giải trí kiểu báo lá cải: một mẩu chuyện vui, cà khịa nhẹ về các sự kiện trong kỳ (trận thua đậm, chuỗi thua, người đá nhiều nhất, trận hoà nhạt nhẽo…). Thân thiện, không xúc phạm. Ngắn gọn, có 1 câu chốt gây cười.';
 var AW_DAYS = [1, 2, 3, 4, 5, 6, 0];
 var awEdit = null, awLinkEdit = {}, awBusy = '', awCur = null;
 
@@ -64,8 +74,14 @@ function awCfg(){
   return { on: !!c.on, days: days, time: /^\d\d:\d\d$/.test(c.time || '') ? c.time : '09:00', lang: apLang('weekly'),
     sids: Array.isArray(c.sids) ? c.sids.map(String) : [],
     secs: Array.isArray(c.secs) ? c.secs.filter(function(k){ return AW_SEC[k]; }) : AW_SECS.map(function(x){ return x.k; }).filter(function(k){ return k !== 'debt'; }),
-    base: Array.isArray(c.base) ? c.base.filter(function(k){ return AW_BASE_OPT.indexOf(k) >= 0; }) : AW_BASE_OPT.slice(),
+    // Settings saved before the AI parts existed (no baseV) get them on.
+    base: Array.isArray(c.base) ? c.base.concat(c.baseV >= 2 ? [] : ['over', 'fun']).filter(function(k, i, a){ return AW_BASE_OPT.indexOf(k) >= 0 && a.indexOf(k) === i; }) : AW_BASE_OPT.slice(),
+    pOver: String(c.pOver || '').slice(0, AW_P_MAX), pFun: String(c.pFun || '').slice(0, AW_P_MAX),
     k: awInt(c.k, 1, AW_SECS.length, 4), top: awInt(c.top, 3, 12, 6) };
+}
+// Multi-line text typed by the editor: keep the line breaks, tidy spaces and blank lines.
+function awTidy(t){
+  return String(t || '').replace(/\r/g, '').split('\n').map(function(l){ return l.replace(/[ \t]+/g, ' ').trim(); }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 function awDayTxt(d, en){ return (en ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'])[d]; }
 function awDaysTxt(days, en){
@@ -601,7 +617,13 @@ function awLines(X){
   var en = X.en, tx = function(vi, e){ return en ? e : vi; }, esc = arSlackEsc, B = X.cfg.base;
   var L = ['*🗞️ PesNews Weekly · ' + tx('Số ', 'No. ') + X.no + '* — _' + esc(X.period) + '_', '<!channel> 📰 *' + esc(awPlain(X.lead.title)) + '*'];
   L.push(esc(awPlain(X.lead.body)));
+  var cols = X.cols || {};
   if(X.side.length){ L.push(''); X.side.forEach(function(st){ L.push('• _' + esc(st.kick) + '_ — ' + esc(awPlain(st.title))); }); }
+  ['over', 'fun'].forEach(function(k){
+    var o = cols[k];
+    if(!o) return;
+    L.push('', (k === 'over' ? '🧠 _' + tx('Nhận định', 'Analysis') : '😂 _' + tx('Góc hài hước', 'Fun corner')) + '_ — *' + esc(awPlain(o.title).replace(/\*/g, '')) + '*', esc(awPlain(o.body)));
+  });
   if(B.indexOf('leaders') >= 0 && X.leaders.length){ L.push(''); X.leaders.forEach(function(l){ L.push('🏆 *' + esc(l.sn) + '*: ' + esc(l.n) + ' · ' + esc(awPlain(l.v))); }); }
   if(B.indexOf('nums') >= 0) L.push('📊 ' + X.n + tx(' trận · ', ' matches · ') + X.g + tx(' bàn', ' goals') + (X.gm ? ' · ' + awFmtNum(X.g / X.gm, en) + tx(' bàn/trận', ' per game') : ''));
   L.push('🌐 <' + AP_WEB + '|PesNews Web>');
@@ -946,6 +968,41 @@ function awPaint(X, I, c, H){
   hl(P, W - P, end + 6, 1, K.ink);
   y = end + 7;
 
+  // 4b. AI columns: analysis (left) + fun corner (right, tinted box); one alone → full width.
+  var co = X.cols && X.cols.over, cf = X.cols && X.cols.fun;
+  if(co || cf){
+    var both = !!(co && cf), OW = both ? 846 : CW, FX = both ? P + OW + G : P, FW = both ? W - P - FX : CW, cy = y + 34, oy = cy, fy = cy;
+    var paraL = function(t, w, fR, fB){ return String(t).split('\n').filter(function(p){ return p.trim(); }).map(function(p){ return wrap(p, w, fR, fB); }); };
+    var paraH = function(ps, lh, gap){ return ps.reduce(function(s, l){ return s + l.length * lh + gap; }, 0) - (ps.length ? gap : 0); };
+    // Paragraphs from the first baseline y0 → baseline of the last line.
+    var paraD = function(ps, x, y0, lh, gap, fR, fB, col){ var last = y0; ps.forEach(function(l){ last = rich(l, x, y0, lh, fR, fB, col); y0 = last + lh + gap; }); return last; };
+    if(co){
+      font('700', 18, F.sans); sp(3);
+      var k1 = put(tx('NHẬN ĐỊNH', 'ANALYSIS'), P, cy + 16, 'left', 0, K.red);
+      put('  ·  ' + tx('TOÀN CẢNH CÁC GIẢI ĐẤU', 'ALL COMPETITIONS'), P + k1, cy + 16, 'left', OW - k1, K.mute);
+      sp(0);
+      var oT = '900 ' + (both ? 42 : 46) + 'px ' + F.head, oR = '400 21px ' + F.body, oB = '700 21px ' + F.body;
+      oy = rich(wrap(co.title, OW, oT, oT), P, cy + 72, both ? 48 : 52, oT, oT, K.ink, 3) + 22;
+      oy = paraD(paraL(co.body, OW, oR, oB), P, oy + 22, 33, 12, oR, oB, '#24211c') + 14;
+    }
+    if(cf){
+      var fp = 26, fw = FW - 2 * fp, fT = 'italic 700 30px ' + F.head, fR2 = 'italic 400 19px ' + F.body, fB2 = 'italic 700 19px ' + F.body;
+      var tl2 = wrap(cf.title, fw, fT, fT).slice(0, 3), ps2 = paraL(cf.body, fw, fR2, fB2);
+      var bh = 86 + (tl2.length - 1) * 36 + 40 + paraH(ps2, 29, 10) - 29 + 30;
+      rect(FX, cy, FW, bh, 'rgba(226,181,58,0.18)');
+      rect(FX, cy, 6, bh, K.gold);
+      font('700', 16, F.sans); sp(3); put(tx('GÓC HÀI HƯỚC', 'FUN CORNER'), FX + fp, cy + 40, 'left', fw, K.red); sp(0);
+      var ty2 = rich(tl2, FX + fp, cy + 86, 36, fT, fT, K.ink);
+      paraD(ps2, FX + fp, ty2 + 40, 29, 10, fR2, fB2, '#2d2a24');
+      fy = cy + bh;
+    }
+    var ce = Math.max(oy, fy) + 26;
+    if(both) vl(P + OW + G / 2, cy - 6, ce - 12, 1, K.soft);
+    hl(P, W - P, ce, 3, K.ink);
+    hl(P, W - P, ce + 6, 1, K.ink);
+    y = ce + 7;
+  }
+
   // 5. Seasons.
   var blockT = function(t, x, y, w){
     font('700', 15, F.sans); sp(2); put(t, x, y + 20, 'left', w, K.red); sp(0);
@@ -1092,8 +1149,11 @@ function awPaint(X, I, c, H){
 
 // The edition, drawn: X + cv (canvas), b64 (JPEG base64), w, h.
 function awMake(opt){
+  var X;
   return awFonts().then(function(){
-    var X = awData(opt);
+    X = awData(opt);
+    return typeof aiWeekly === 'function' ? aiWeekly(X) : X;
+  }).then(function(){
     return awLogos(X).then(function(I){
       var cv = awRender(X, I);
       X.cv = cv;
@@ -1109,7 +1169,7 @@ function awBotRun(st, sys, now){
   state = st;
   if(sys) PES_SYSTEM_ID = sys;
   return awMake({ now: now || Date.now(), by: 'auto' }).then(function(X){
-    return { rec: X.rec, lines: X.lines, title: X.title, b64: X.b64, w: X.w, h: X.h };
+    return { rec: X.rec, lines: X.lines, title: X.title, b64: X.b64, w: X.w, h: X.h, ai: X.ai || null };
   });
 }
 
@@ -1146,6 +1206,9 @@ function awBody(){
           return x.fixed ? '<label class="aw-chk"' + tip + '><input type="checkbox" checked disabled> ' + escapeHtml(en ? x.en : x.vi) + '</label>'
             : chk('data-aw-base="' + x.k + '"', v.base.indexOf(x.k) >= 0, escapeHtml(en ? x.en : x.vi), tip);
         }).join('') + '</div>' +
+      awPromptHtml('pOver', arL('🤖 Prompt: Nhận định tổng quan', '🤖 Prompt: Overview'), AW_P_OVER, v, dis) +
+      awPromptHtml('pFun', arL('🤖 Prompt: Góc hài hước', '🤖 Prompt: Fun corner'), AW_P_FUN, v, dis) +
+      (typeof aiCfg === 'function' && aiCfg().wk === 'ai' ? '' : '<div class="ar-wide muted"><small>ℹ️ ' + arL('2 mục AI chỉ có khi 🗞️ Weekly = 🤖 AI (tab ⚙️ Setting).', 'The 2 AI parts need 🗞️ Weekly = 🤖 AI (⚙️ Setting tab).') + '</small></div>') +
       '<div class="aw-line"><b' + arTip('Mỗi số báo bốc ngẫu nhiên "Số mục random" mục trong các mục được tick (chỉ mục có dữ liệu trong kỳ).',
         'Each edition draws "Random sections" sections at random among the ticked ones (only those with data in the period).') + '>' + arL('Hạng mục random', 'Random sections') + '</b>' +
         AW_SECS.map(function(x){ return chk('data-aw-sec="' + x.k + '"', v.secs.indexOf(x.k) >= 0, escapeHtml(en ? x.en : x.vi), arTip(x.tv, x.te)); }).join('') + '</div>' +
@@ -1162,7 +1225,8 @@ function awBody(){
         '<td>' + escapeHtml(apDm(apVnDay(r.from || r.at)) + ' – ' + apDm(apVnDay(r.to || r.at))) + '</td>' +
         '<td>' + (r.by === 'auto' ? '🤖 ' + arL('Tự động', 'Auto') : '✋ ' + escapeHtml(String(r.by || '?'))) + '</td>' +
         '<td class="aw-cell"><b>' + escapeHtml(r.title || '') + '</b>' + (secs ? '<br><small class="muted">' + escapeHtml(secs) + '</small>' : '') +
-          '<br><small class="muted">' + (r.n || 0) + arL(' trận · ', ' matches · ') + (r.g || 0) + arL(' bàn', ' goals') + '</small></td>' +
+          '<br><small class="muted">' + (r.n || 0) + arL(' trận · ', ' matches · ') + (r.g || 0) + arL(' bàn', ' goals') +
+          (r.ai ? ' · ' + (r.ai === 'local' ? '📝 Local' : '🤖 AI') : '') + '</small></td>' +
         '<td>' + (r.img ? '<a href="' + escapeHtml(r.img) + '" target="_blank" rel="noopener">🖼️ ↗</a>' : '<span class="muted">' + arL('Text', 'Text') + '</span>') + '</td>' +
         '<td class="aw-link">' + (ed != null ? '<input type="url" data-aw-link' + a + ' data-ar-key="awl|' + escapeHtml(r.id) + '" placeholder="https://….slack.com/archives/…" value="' + escapeHtml(ed) + '">'
           : r.slack ? '<a href="' + escapeHtml(r.slack) + '" target="_blank" rel="noopener">💬 Slack ↗</a>' : r.sdel ? '<span class="muted">🗑️ ' + arL('Đã xoá', 'Deleted') + '</span>' : '<span class="muted">—</span>') + '</td>' +
@@ -1170,6 +1234,16 @@ function awBody(){
           (r.slack ? '<button type="button" class="ghost" data-aw-sdel' + a + arTip('Xoá tin này trên Slack (cần Slack token ở tab ⚙️ Setting)', 'Delete this message on Slack (needs the Slack token in the ⚙️ Setting tab)') + '>🗑️💬</button>' : '') +
           '<button type="button" class="ghost" data-aw-del' + a + arTip('Xoá dòng này (tin trên Slack và hình trên GitHub giữ nguyên)', 'Delete this row (the Slack message and the image stay)') + '>🗑️</button>') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
+}
+
+// Editor's brief of an AI part (textarea; empty = the default shown as placeholder).
+function awPromptHtml(f, lbl, def, v, dis){
+  var t = String(v[f] || '');
+  return '<label class="ar-wide ai-tone"' + arTip('Yêu cầu cho AI khi viết mục này (nội dung, góc nhìn, độ dài, giọng văn…). Trống = mặc định (chữ mờ). AI vẫn chỉ được dùng tên / số liệu thật.',
+      'Instructions for the AI for this part (content, angle, length, tone…). Empty = the default (greyed). The AI may still only use real names / numbers.') + '>' +
+    '<span>' + lbl + '<br><small>' + t.length + '/' + AW_P_MAX + '</small></span>' +
+    '<textarea rows="' + (dis ? Math.min(5, Math.max(2, t.split('\n').length)) : 5) + '" maxlength="' + AW_P_MAX + '" data-aw-f="' + f + '" data-ar-key="aw|' + f + '"' + dis +
+    ' placeholder="' + escapeHtml(arL('(mặc định) ', '(default) ') + def) + '">' + escapeHtml(t) + '</textarea></label>';
 }
 
 // ---------- Review / post ----------
@@ -1193,7 +1267,8 @@ function awReview(post){
   if(awBusy) return;
   var d = awDlg();
   awBusy = '🎨';
-  d.innerHTML = awDlgHead('PesNews Weekly') + '<div class="aw-wait">⏳ ' + arL('Đang dựng số báo…', 'Building the edition…') + '</div>';
+  d.innerHTML = awDlgHead('PesNews Weekly') + '<div class="aw-wait">⏳ ' + arL('Đang dựng số báo…', 'Building the edition…') +
+    (typeof aiCfg === 'function' && aiCfg().wk === 'ai' ? ' 🤖 ' + arL('(AI đang viết)', '(AI writing)') : '') + '</div>';
   awMake({ by: awUser() }).then(function(X){
     awCur = X;
     var kb = Math.round(X.b64.length * 0.75 / 1024), url = 'data:image/jpeg;base64,' + X.b64, m = awMsg(X.lines, X.title, '');
@@ -1205,6 +1280,7 @@ function awReview(post){
         '<button type="button" class="primary" data-aw-send' + (canPost ? '' : ' disabled') + (canPost ? arTip('Post số báo này lên Slack', 'Post this edition to Slack') : arTip('Chưa có Slack webhook (tab ⚙️ Setting)', 'No Slack webhook (⚙️ Setting tab)')) + '>📤 Post</button>') +
       '<div class="muted aw-info">' + X.w + '×' + X.h + ' px · ' + kb + ' KB · ' + arL('Mục: ', 'Sections: ') +
         escapeHtml(X.picked.length ? X.picked.map(function(k){ return awSecTxt(k, X.en); }).join(', ') : arL('(không có — tin tổng hợp)', '(none — summary lead)')) +
+        (X.ai && typeof aiLabel === 'function' ? '<br>' + escapeHtml(aiLabel(X.ai)) : '') +
         (awCanImg() ? '' : '<br>⚠️ ' + arL('Không có quyền ghi GitHub (PAT, Cloud Sync) → post sẽ chỉ là Text, không có hình.', 'No GitHub write access (PAT, Cloud Sync) → the post will be text only, no image.')) + '</div>' +
       '<div class="aw-img"><img src="' + url + '" alt="PesNews Weekly"></div>' +
       '<details class="aw-txt"><summary>' + (awCanImg() ? arL('Tin dự phòng (text) — chỉ dùng khi không đăng được hình', 'Fallback message (text) — only used when the image cannot be posted')
@@ -1232,7 +1308,7 @@ function awSend(){
   var shown = img ? pv(X.lines.slice(0, 2)) + '\n🖼️ ' + arL('[Hình số báo — như bản xem trước]', '[Edition image — as in the preview]') + '\n' + pv([X.lines[X.lines.length - 1]])
     : pv(X.lines);
   if(!confirm(arL('Post PesNews Weekly số ', 'Post PesNews Weekly No. ') + X.no + arL(' lên Slack ngay (tin mới trong kênh của webhook, tag @channel)?', ' to Slack now (new message in the webhook\'s channel, tags @channel)?') + '\n\n' +
-    shown + '\n\n' + (img ? '🖼️ ' + arL('Hình lưu vào ', 'Image stored in ') + X.rec.path + arL(' (nếu không tải được hình → tự post dạng Text)', ' (if the image is not reachable → posted as text)')
+    shown + (X.ai && typeof aiLabel === 'function' ? '\n\n' + aiLabel(X.ai) : '') + '\n\n' + (img ? '🖼️ ' + arL('Hình lưu vào ', 'Image stored in ') + X.rec.path + arL(' (nếu không tải được hình → tự post dạng Text)', ' (if the image is not reachable → posted as text)')
       : '⚠️ ' + arL('Không có quyền ghi GitHub (PAT) → post dạng Text, không có hình.', 'No GitHub write access (PAT) → text only, no image.')) +
     (dup ? '\n\n⚠️ ' + arL('Hôm nay đã có số ' + dup.no + '.', 'Edition ' + dup.no + ' was already posted today.') : '') + '\n\n' + arL('Sau đó: Slack → tin nhắn → ⋮ → Copy link → dán vào cột Slack của bảng Lịch sử post.', 'Then: Slack → the message → ⋮ → Copy link → paste it into the Slack column of the records.'))) return;
   var d = document.getElementById('awDlg'), info = d && d.querySelector('.aw-info'), url = '';
@@ -1281,6 +1357,8 @@ function awSaveSet(){
   var sids = open.filter(function(id){ return d.sids.indexOf(id) >= 0; });
   var secs = AW_SECS.map(function(x){ return x.k; }).filter(function(x){ return d.secs.indexOf(x) >= 0; });
   var base = AW_BASE_OPT.filter(function(x){ return d.base.indexOf(x) >= 0; });
+  var pOver = awTidy(d.pOver), pFun = awTidy(d.pFun);
+  if(pOver.length > AW_P_MAX || pFun.length > AW_P_MAX){ alert(arL('Prompt tối đa ' + AW_P_MAX + ' ký tự.', 'Prompts: ' + AW_P_MAX + ' characters max.')); return false; }
   if(!days.length){ alert(arL('Chọn ít nhất 1 ngày post.', 'Pick at least one post day.')); return false; }
   if(!/^\d\d:\d\d$/.test(time)){ alert(arL('Giờ post không hợp lệ.', 'Invalid post time.')); return false; }
   if(!(k >= 1 && k <= AW_SECS.length) || String(k) !== String(d.k).trim()){ alert(arL('Số mục random: số nguyên 1-', 'Random sections: a whole number 1-') + AW_SECS.length + '.'); return false; }
@@ -1298,11 +1376,14 @@ function awSaveSet(){
   var bt = function(ks){ return ks.length ? ks.map(function(x){ return awBaseTxt(x, en); }).join(', ') : arL('(ẩn hết)', '(all hidden)'); };
   var oldBase = AW_BASE_OPT.filter(function(x){ return c.base.indexOf(x) >= 0; });
   if(base.join() !== oldBase.join()) ch.push(arL('Mục mặc định', 'Default parts') + ': ' + bt(oldBase) + '  →  ' + bt(base));
+  var short = function(t){ t = String(t || '').replace(/\s+/g, ' '); return t ? (t.length > 80 ? t.slice(0, 80) + '… (' + t.length + ')' : t) : arL('(mặc định)', '(default)'); };
+  if(pOver !== c.pOver) ch.push(arL('Prompt Nhận định', 'Overview prompt') + ': ' + short(c.pOver) + '  →  ' + short(pOver));
+  if(pFun !== c.pFun) ch.push(arL('Prompt Góc hài hước', 'Fun corner prompt') + ': ' + short(c.pFun) + '  →  ' + short(pFun));
   if(!ch.length){ awEdit = null; return true; }
   if(!confirm(arL('Lưu cài đặt PesNews Weekly?', 'Save the PesNews Weekly settings?') + '\n\n• ' + ch.join('\n• ') +
     (secs.length && secs.length < k ? '\n\n⚠️ ' + arL('Số mục tick (' + secs.length + ') ít hơn số mục random (' + k + ').', 'Fewer ticked sections (' + secs.length + ') than random sections (' + k + ').') : ''))) return false;
   var st = state.autoRemind || (state.autoRemind = {});
-  st.weekly = Object.assign({}, st.weekly, { days: days, time: time, lang: lang, k: k, top: top, sids: sids, secs: secs, base: base });
+  st.weekly = Object.assign({}, st.weekly, { days: days, time: time, lang: lang, k: k, top: top, sids: sids, secs: secs, base: base, baseV: 2, pOver: pOver, pFun: pFun });
   saveAll();
   awEdit = null;
   toast('💾 ' + arL('Đã lưu', 'Saved'));
@@ -1351,7 +1432,7 @@ function awClick(e){
   if(b){
     var act = b.hasAttribute('data-ap-edit') ? 'edit' : b.hasAttribute('data-ap-cancel') ? 'cancel' : 'save', what = b.getAttribute('data-ap-' + act);
     if(what === 'wk'){
-      if(act === 'edit'){ var c = awCfg(); awEdit = { days: c.days.slice(), time: c.time, lang: c.lang, k: String(c.k), top: String(c.top), sids: c.sids.slice(), secs: c.secs.slice(), base: c.base.slice() }; }
+      if(act === 'edit'){ var c = awCfg(); awEdit = { days: c.days.slice(), time: c.time, lang: c.lang, k: String(c.k), top: String(c.top), sids: c.sids.slice(), secs: c.secs.slice(), base: c.base.slice(), pOver: c.pOver, pFun: c.pFun }; }
       else if(act === 'cancel') awEdit = null;
       else if(!awSaveSet()) return true;
     } else if(what === 'wkl'){
@@ -1382,7 +1463,12 @@ function awInput(e){
     if(!t.checked && i >= 0) a.splice(i, 1);
     return true;
   };
-  if(f){ if(awEdit) awEdit[f] = t.value; return true; }
+  if(f){
+    if(awEdit) awEdit[f] = t.value;
+    var cn = t.tagName === 'TEXTAREA' && t.parentNode && t.parentNode.querySelector('small');
+    if(cn) cn.textContent = t.value.length + '/' + AW_P_MAX;
+    return true;
+  }
   if(t.hasAttribute('data-aw-day')) return list('days', +t.getAttribute('data-aw-day'));
   if(t.hasAttribute('data-aw-sid')) return list('sids', t.getAttribute('data-aw-sid'));
   if(t.hasAttribute('data-aw-sec')) return list('secs', t.getAttribute('data-aw-sec'));

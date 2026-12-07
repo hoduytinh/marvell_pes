@@ -596,7 +596,7 @@ function arSetTabHtml(cfg){
           : '<span class="ar-lv ' + (hk ? 'ar-lv-normal">✅ ' + arL('Đã cài', 'Set') : 'ar-lv-urgent">⚠️ ' + arL('Chưa có', 'Missing')) + '</span>' +
             '<button type="button" class="ghost" data-ar-hook-edit' + arTip('Sửa webhook', 'Edit webhook') + '>✏️</button>') + '</div>' +
       arTokHtml() +
-    '</div>';
+    '</div>' + (typeof aiSetHtml === 'function' ? aiSetHtml() : '');
 }
 // Slack token (this browser only) + delete any message by its link.
 function arTokHtml(){
@@ -695,6 +695,7 @@ function arClick(e){
     return;
   }
   if(typeof apClick === 'function' && apClick(e)) return;
+  if(typeof aiClick === 'function' && aiClick(e)) return;
   var sb = t.closest('[data-ar-set-edit],[data-ar-set-cancel],[data-ar-set-save]');
   if(sb){
     if(sb.hasAttribute('data-ar-set-edit')){
@@ -837,6 +838,7 @@ function arInput(e){
   var t = e.target;
   if(!t || !t.getAttribute) return;
   if(typeof apInput === 'function' && apInput(e)) return;
+  if(typeof aiInput === 'function' && aiInput(e)) return;
   if(t.hasAttribute('data-ar-hook-in')){ if(arHookEdit != null) arHookEdit = t.value; return; }
   if(t.hasAttribute('data-ar-tok-in')){ if(arTokEdit != null) arTokEdit = t.value; return; }
   if(t.hasAttribute('data-ar-del-in')){ arDelLink = t.value; return; }
@@ -936,6 +938,7 @@ function openAutoRemind(){
   arDelLink = '';
   arSetEdit = null;
   if(typeof apReset === 'function') apReset();
+  if(typeof aiReset === 'function') aiReset();
   document.querySelectorAll('dialog[open]').forEach(function(d){ try { d.close(); } catch(e){} });
   if(typeof closeStatsPage === 'function') closeStatsPage(true);
   if(arDlg !== host){

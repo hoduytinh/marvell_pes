@@ -1,0 +1,403 @@
+// 🤖 AI writer (Google Gemini) for 🗞️ PesNews Weekly and 📰 PesNews (⚙️ Setting tab, state.autoRemind.ai).
+// The local code still picks the stories and their facts; the AI rewrites them freely (tabloid style, facts kept) and
+// writes the Weekly columns "Nhận định" / "Góc hài hước" (briefs in the Weekly settings) from the real data.
+// Every AI text is checked: names and numbers must come from the facts, the subject must stay, length and language
+// must fit — else that story keeps its local text. No key / API error / nothing valid → everything stays 📝 Local.
+// Key: web = this browser only (localStorage, never in the data file); bot = GEMINI_API_KEY secret
+// (Node: global AI_KEY; headless Chrome page: AI_PROXY = local route that adds the key).
+var AI_API = 'https://generativelanguage.googleapis.com/v1beta/models/';
+var AI_MODEL = 'gemini-3.5-flash-lite';
+// Retired model → replacement suggested by Google's 404 message (in memory, this page/run only).
+var AI_MODEL_MOVED = {};
+var AI_KEY_LS = 'pesGeminiKey';
+var AI_KEY_RE = /^[A-Za-z0-9._-]{20,400}$/;
+var AI_MODEL_RE = /^[A-Za-z0-9_.-]{3,60}$/;
+var AI_TONE_MAX = 2000; // tone / style guide for the AI (multi-line)
+var AI_VI_RE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+var aiEdit = null, aiKeyEdit = null, aiTestMsg = '', aiTesting = false;
+
+function aiCfg(){
+  var c = ((typeof state !== 'undefined' && state && state.autoRemind) || {}).ai || {};
+  return { wk: c.wk === 'ai' ? 'ai' : 'local', news: c.news === 'ai' ? 'ai' : 'local',
+    model: AI_MODEL_RE.test(c.model || '') ? c.model : AI_MODEL, tone: String(c.tone || '').slice(0, AI_TONE_MAX) };
+}
+function aiProxy(){ return typeof AI_PROXY === 'string' ? AI_PROXY : ''; }
+function aiKey(){
+  if(typeof AI_KEY === 'string' && AI_KEY) return AI_KEY;
+  try { return localStorage.getItem(AI_KEY_LS) || ''; } catch(e){ return ''; }
+}
+function aiReady(){ return !!(aiProxy() || aiKey()); }
+// {by: 'ai', model, n, of, bad[]} | {by: 'local', why} → label.
+function aiLabel(ai){
+  if(!ai) return '';
+  if(ai.by === 'ai') return '🤖 AI · ' + ai.model + (ai.bad && ai.bad.length ? ' (' + ai.n + '/' + ai.of + '; 📝 Local: ' + ai.bad.join(', ') + ')' : '');
+  return '📝 Local' + (ai.why ? ' (' + ai.why + ')' : '');
+}
+
+// One Gemini call → Promise of the reply text.
+function aiGen(sys, user, model, moved){
+  model = model || aiCfg().model;
+  if(AI_MODEL_MOVED[model]) model = AI_MODEL_MOVED[model];
+  var px = aiProxy(), key = aiKey();
+  if(!px && !key) return Promise.reject(new Error(arL('chưa có Gemini API key', 'no Gemini API key')));
+  var req = { systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: { temperature: 1, responseMimeType: 'application/json' } };
+  var h = { 'Content-Type': 'application/json' };
+  if(!px) h['x-goog-api-key'] = key;
+  var tm = null;
+  var p = fetch(px || AI_API + encodeURIComponent(model) + ':generateContent', { method: 'POST', headers: h, body: JSON.stringify(px ? { model: model, req: req } : req) })
+    .then(function(r){
+      return r.text().then(function(t){
+        var j = null;
+        try { j = JSON.parse(t); } catch(e){}
+        if(!r.ok) throw new Error('HTTP ' + r.status + (j && j.error && j.error.message ? ': ' + String(j.error.message).slice(0, 200) : ''));
+        var c = j && j.candidates && j.candidates[0], parts = (c && c.content && c.content.parts) || [];
+        var out = parts.filter(function(x){ return x && !x.thought && typeof x.text === 'string'; }).map(function(x){ return x.text; }).join('');
+        if(!out) throw new Error(arL('AI không trả lời', 'empty AI reply') + (c && c.finishReason ? ' (' + c.finishReason + ')'
+          : j && j.promptFeedback && j.promptFeedback.blockReason ? ' (' + j.promptFeedback.blockReason + ')' : ''));
+        return out;
+      });
+    });
+  return Promise.race([p, new Promise(function(_, rej){ tm = setTimeout(function(){ rej(new Error('timeout')); }, 90000); })])
+    .then(function(v){ clearTimeout(tm); return v; }, function(e){
+      clearTimeout(tm);
+      // "model X is no longer available ... use models/Y" → retry once with Y.
+      var nx = !moved && /HTTP 404/.test(e && e.message) && /\buse (?:models\/)?(gemini-[A-Za-z0-9_.-]+)/i.exec(e.message);
+      var to = nx && nx[1].replace(/\.+$/, '');
+      if(to && to !== model && AI_MODEL_RE.test(to)){ AI_MODEL_MOVED[model] = to; return aiGen(sys, user, to, true); }
+      throw e;
+    });
+}
+// Model really used (after a 404 switch).
+function aiModelOf(m){ return AI_MODEL_MOVED[m] || m; }
+function aiJson(t){
+  t = String(t || '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '');
+  try { return JSON.parse(t); } catch(e){}
+  var a = t.indexOf('{'), b = t.lastIndexOf('}');
+  try { return a >= 0 && b > a ? JSON.parse(t.slice(a, b + 1)) : null; } catch(e){ return null; }
+}
+
+// ---------- Fact checks ----------
+function aiNums(t){ return (String(t).match(/\d+(?:[.,]\d+)?/g) || []).map(function(n){ return String(parseFloat(n.replace(',', '.'))); }); }
+// Every player / team name of the system (longest first).
+function aiNames(){
+  var seen = {}, out = [];
+  var add = function(n){ n = String(n == null ? '' : n).replace(/\*/g, '').trim(); if(n.length >= 2 && !seen[n]){ seen[n] = 1; out.push(n); } };
+  var ss = (typeof state !== 'undefined' && state && state.seasons) || {};
+  Object.keys(ss).forEach(function(id){
+    (ss[id] && ss[id].teams || []).forEach(function(n){ add(n); if(typeof careerName === 'function') try { add(careerName(n)); } catch(e){} });
+  });
+  return out.sort(function(a, b){ return b.length - a.length; });
+}
+var aiReC = {};
+function aiHas(t, n){
+  var re = aiReC[n] || (aiReC[n] = new RegExp('(^|[^\\p{L}\\p{N}])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^\\p{L}\\p{N}])', 'u'));
+  return re.test(String(t));
+}
+// Common football words that look like a name ("Phong độ" = form) are not names.
+function aiNw(t){ return String(t).replace(/(^|[^\p{L}])phong độ(?=$|[^\p{L}])/giu, '$1~'); }
+// AI text → plain Slack-safe text (*bold* kept when balanced; no other markdown / emoji / links).
+function aiClean(t){
+  t = String(t == null ? '' : t).replace(/\*\*/g, '*').replace(/[<>`#~\[\]]/g, '').replace(/(^|\s)_+|_+(?=\s|$)/g, '$1')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/\s+/g, ' ').trim();
+  if((t.match(/\*/g) || []).length % 2) t = t.replace(/\*/g, '');
+  return t;
+}
+// st = local story {title, body, max, need[] (names that must stay)}, a = AI story → {ok, title, body} | {why}.
+function aiCheck(st, a, facts, names, en){
+  if(!a || typeof a !== 'object') return { why: arL('thiếu', 'missing') };
+  var title = st.title ? aiClean(a.title).replace(/\*/g, '') : '';
+  // st.para: paragraphs (one per line) are kept.
+  var body = st.para ? String(Array.isArray(a.body) ? a.body.join('\n') : a.body == null ? '' : a.body).split(/\n+/).map(aiClean).filter(Boolean).join('\n') : aiClean(a.body);
+  if(st.title && (title.length < 8 || title.length > 110)) return { why: arL('tiêu đề', 'title') };
+  if(body.length < 15 || body.length > st.max + 40) return { why: arL('độ dài', 'length') };
+  var txt = title + ' ' + body, src = st.title + ' ' + st.body + ' ' + facts, ok = {};
+  aiNums(src).forEach(function(n){ ok[n] = 1; });
+  var bn = aiNums(txt).filter(function(n){ return !ok[n]; })[0];
+  if(bn != null) return { why: arL('số ', 'number ') + bn };
+  txt = aiNw(txt); src = aiNw(src);
+  var bad = names.filter(function(n){ return aiHas(txt, n) && !aiHas(src, n); })[0];
+  if(bad) return { why: arL('tên ', 'name ') + bad };
+  var lost = st.need.filter(function(n){ return !aiHas(txt, n); })[0];
+  if(lost) return { why: arL('mất tên ', 'lost name ') + lost };
+  var plain = names.reduce(function(t, n){ return t.split(n).join(' '); }, txt);
+  if(en ? AI_VI_RE.test(plain) : !AI_VI_RE.test(plain)) return { why: arL('ngôn ngữ', 'language') };
+  return { ok: true, title: title, body: body };
+}
+
+// Rewrites list = [{k, section, title, body}] → Promise {res: [{title, body} | null], ai}. Never rejects.
+// kind 'wk' | 'news'; ctx = extra facts (object); recent = previous titles.
+function aiRewrite(kind, list, ctx, en, recent){
+  var c = aiCfg(), names = aiNames(), facts = JSON.stringify(ctx || {});
+  var local = function(why){ return { res: list.map(function(){ return null; }), ai: { by: 'local', why: why } }; };
+  if(!aiReady()) return Promise.resolve(local(arL('chưa có Gemini API key', 'no Gemini API key')));
+  var L = list.map(function(s){
+    var title = String(s.title || ''), body = String(s.body || '');
+    return { k: s.k, section: s.section || '', title: title, body: body, max: kind === 'news' ? Math.max(220, Math.round(body.length * 1.8)) : Math.max(340, Math.round(body.length * 2.5)),
+      need: names.filter(function(n){ return aiHas(aiNw(title || body), n); }) };
+  });
+  var sys = (kind === 'wk'
+      ? 'You are the star writer of "PesNews Weekly", the weekly tabloid of an office eFootball (PES) club. Every "team" is a club member (a person) playing the others in seasons (league, cup, ...). Each input story is a dry draft made by a template: turn it into a real sports-paper story.'
+      : 'You write "PesNews", short news / gossip one-liners posted in the Slack thread of an office eFootball (PES) club. Every "team" is a club member (a person). Rewrite each item so it reads fresh and lively, not like a template.') + '\n' +
+    'Strict rules:\n' +
+    '- Write in ' + (en ? 'English' : 'Vietnamese (natural, with full diacritics)') + '.\n' +
+    (kind === 'wk'
+      ? '- Keep each story\'s subject (its main names) and keep every fact true, but do NOT keep the draft\'s sentences: rebuild the headline and the body freely, with vivid verbs, images and playful exaggeration of the drama (never of the numbers). Use any fact from "context" (standings position, points, record, goals, Elo, streaks, next match) to enrich it.\n' +
+        '- Do not list statistics like a report ("1 match, record 1W 0D 0L, ..."): tell what happened and why it matters, weaving 1-3 numbers in naturally.\n'
+      : '- Keep each story\'s core: the same subject and the same facts as its "body". You may add details ONLY from "context".\n') +
+    '- Never invent scores, numbers, names, dates, quotes, injuries, transfers or events.\n' +
+    '- Every name and every number you write must appear in that story or in "context", written exactly the same way (copy digits as given, e.g. 1512 not 1.512).\n' +
+    (kind === 'wk' ? '- "title": a punchy tabloid headline, plain text, max 90 characters, no asterisks, with the main name of the story.\n' : '- "title": always "".\n') +
+    '- "body": ' + (kind === 'wk' ? '2-3 sentences' : '1-2 sentences') + ', at most "max" characters; wrap 1-3 key names or numbers in *single asterisks* (bold). No other markdown, no emoji, no hashtags, no links, no @mentions.\n' +
+    '- Vary the angle, the opening and the wording between stories' + (recent && recent.length ? ', and do not reuse the patterns of the previous titles' : '') + '.\n' +
+    (kind === 'wk' ? aiStyleEx(en) : '') +
+    'Return JSON only: {"stories":[{"k":"<same k>","title":"...","body":"..."}]}, one item per input story, same order.\n\n' +
+    'Style guide from the editor (follow it for voice, tone and wording; if it conflicts with the strict rules above, the strict rules win):\n' + aiTone(c);
+  var user = JSON.stringify({ context: ctx || {}, previousTitles: recent || [],
+    stories: L.map(function(s){ return { k: s.k, section: s.section, title: s.title, body: s.body, max: s.max }; }) });
+  return aiGen(sys, user, c.model).then(function(t){
+    var j = aiJson(t), arr = j && (Array.isArray(j) ? j : j.stories);
+    if(!Array.isArray(arr)) throw new Error(arL('AI trả sai định dạng', 'bad AI format'));
+    var bad = [], n = 0;
+    var res = L.map(function(s, i){
+      var a = arr.filter(function(x){ return x && String(x.k) === String(s.k); })[0] || arr[i];
+      var r = aiCheck(s, a, facts, names, en);
+      if(r.ok){ n++; return { title: r.title, body: r.body }; }
+      bad.push((s.section || s.k) + ' – ' + r.why);
+      return null;
+    });
+    if(!n) return local(arL('AI sai dữ liệu: ', 'AI failed the checks: ') + bad.join('; '));
+    return { res: res, ai: { by: 'ai', model: aiModelOf(c.model), n: n, of: L.length, bad: bad } };
+  }).catch(function(e){ return local(String(e && e.message || e)); });
+}
+
+function aiTone(c){ return c.tone || 'Witty, playful banter like a tabloid sports paper; friendly, never insulting.'; }
+// Dull draft → lively story (only valid because the facts support every part of it).
+function aiStyleEx(en){
+  return en
+    ? 'Example (when context shows Tu is now 4th and won his only match 2-0, Elo +6) — dull draft: "Tu flies high with +6 Elo. 1 match, record 1W 0D 0L." → good: title "Tu strapped on a rocket and shot into the top 4", body "One single outing was all it took: Tu pocketed *3 points* and a 2-0 clean sheet. His opponent had not even warmed up when Tu walked off with *+6 Elo*."\n'
+    : 'Ví dụ (khi context cho thấy Tú đang đứng thứ 4, thắng trận duy nhất 2-0, Elo +6) — bản nháp khô khan: "Tú bay cao với +6 Elo. 1 trận, thành tích 1T 0H 0B." → bản tốt: title "Tú \'cắm tên lửa\', bay thẳng lên top 4", body "Chỉ cần đúng một trận ra sân, Tú đã bỏ túi *3 điểm* trọn vẹn cùng 2 bàn thắng trắng lưới. Đối thủ còn chưa kịp nóng máy thì Tú đã ôm *+6 Elo* đi về."\n';
+}
+// 🗞️ Weekly facts for the AI: tables (with W-D-L, moves), per-player numbers of the period, results with Elo, next rounds.
+function aiWkCtx(X){
+  var en = X.en, pts = en ? ' pts' : ' điểm', sg = function(d){ d = Math.round(+d || 0); return (d > 0 ? '+' : '') + d; };
+  var P = {}, pl = function(n, gf, ga, d, ko){
+    var p = P[n] || (P[n] = { n: n, m: 0, W: 0, D: 0, L: 0, GF: 0, GA: 0, pts: 0, elo: 0 });
+    p.m++; p.GF += gf; p.GA += ga; p.elo += +d || 0;
+    if(gf > ga){ p.W++; if(!ko) p.pts += 3; } else if(gf < ga) p.L++; else { p.D++; if(!ko) p.pts++; }
+  };
+  X.M.forEach(function(x){ pl(x.hn, x.hg, x.ag, x.dh, x.ko); pl(x.an, x.ag, x.hg, x.da, x.ko); });
+  return { edition: X.no, period: X.period, matches: X.n, goals: X.g, draws: X.dr,
+    leaders: X.leaders.map(function(l){ return l.sn + ': ' + l.n + ' (' + awPlain(l.v) + ')'; }),
+    seasons: X.seasons.map(function(se){
+      var o = { season: se.name, played: se.played + '/' + se.total + (en ? ' matches' : ' trận') };
+      if(se.champ) o.champion = se.champ;
+      if(se.T) o.table = se.T.slice(0, 12).map(function(r, i){
+        var mv = (se.mvs || []).filter(function(m){ return m.i === r.idx; })[0];
+        return (i + 1) + '. ' + awNm(se.s, r.idx) + ': ' + r.Pts + pts + ', ' + r.P + (en ? ' played' : ' trận') + ', W-D-L ' + r.W + '-' + r.D + '-' + r.L + ', GD ' + sg(r.GD) +
+          (mv ? (en ? ', was ' : ', trước đó hạng ') + (mv.from + 1) : '');
+      });
+      if(se.groups) o.groups = se.groups.map(function(g){ return g.g + ': ' + g.top.map(function(r){ return r.n + ' ' + r.Pts + pts; }).join(', '); });
+      var od = se.odds2 || se.odds;
+      if(od) o.titleOdds = od.map(function(x){ return x.n + ' ' + snPct(x.p); });
+      if(se.next) o.nextRound = (en ? 'round ' : 'vòng ') + se.next.round + ': ' + se.next.all.map(function(m){ return awNm(se.s, m.home) + ' vs ' + awNm(se.s, m.away); }).join(', ');
+      return o;
+    }),
+    players: Object.keys(P).map(function(k){ return P[k]; }).sort(function(a, b){ return b.m - a.m; }).slice(0, 30).map(function(p){
+      return p.n + ': ' + p.m + (en ? ' matches' : ' trận') + ', W-D-L ' + p.W + '-' + p.D + '-' + p.L + ', ' + (en ? 'goals ' : 'bàn ') + p.GF + '-' + p.GA + ', ' + p.pts + pts + ', Elo ' + sg(p.elo);
+    }),
+    results: X.M.slice(0, 40).map(function(x){ return x.se.name + ': ' + x.hn + ' ' + x.hg + '-' + x.ag + ' ' + x.an + ' (Elo ' + x.hn + ' ' + sg(x.dh) + ', ' + x.an + ' ' + sg(x.da) + ')'; }) };
+}
+// 🗞️ Weekly AI columns (default parts 'over' / 'fun', briefs from the Weekly settings) → Promise {cols, n, of, bad[], why}. Never rejects.
+var AI_COL_MAX = { over: 1100, fun: 650 };
+function aiCols(X, ctx, recent){
+  var B = X.cfg.base, ks = ['over', 'fun'].filter(function(k){ return B.indexOf(k) >= 0; }), c = aiCfg(), en = X.en;
+  if(!ks.length) return Promise.resolve({ cols: {}, n: 0, of: 0, bad: [] });
+  if(!aiReady()) return Promise.resolve({ cols: {}, n: 0, of: ks.length, bad: [], why: arL('chưa có Gemini API key', 'no Gemini API key') });
+  var brief = { over: X.cfg.pOver || AW_P_OVER, fun: X.cfg.pFun || AW_P_FUN };
+  var label = { over: 'Overview / analysis of all competitions', fun: 'Fun corner (humour, entertainment)' };
+  var names = aiNames(), facts = JSON.stringify(ctx) + ' ' + brief.over + ' ' + brief.fun;
+  var sys = 'You are a columnist of "PesNews Weekly", the weekly tabloid of an office eFootball (PES) club. Every "team" is a club member (a person) playing the others in seasons (league, cup, ...). Write the requested column(s) of this edition from the data in "context", following each column\'s "brief" from the editor.\n' +
+    'Strict rules:\n' +
+    '- Write in ' + (en ? 'English' : 'Vietnamese (natural, with full diacritics)') + '.\n' +
+    '- Use ONLY facts found in "context" ("highlights" are this edition\'s stories). Never invent scores, numbers, names, dates, quotes, injuries, transfers or events.\n' +
+    '- Every name and every number you write must appear in "context", written exactly the same way (copy digits as given, e.g. 1512 not 1.512).\n' +
+    '- Write like a columnist, not a report: opinions, images, jokes, drama; do not list statistics.\n' +
+    '- Each column: "title" = a catchy headline, plain text, max 90 characters, no asterisks; "body" = at most "max" characters, paragraphs separated by a single \\n; wrap a few key names or numbers in *single asterisks* (bold). No other markdown, no emoji, no hashtags, no links, no @mentions.\n' +
+    (recent && recent.length ? '- Do not reuse the patterns of the previous titles.\n' : '') +
+    'Return JSON only: {' + ks.map(function(k){ return '"' + k + '":{"title":"...","body":"..."}'; }).join(',') + '}\n\n' +
+    'Style guide from the editor (follow it for voice, tone and wording; if it conflicts with the strict rules above, the strict rules win):\n' + aiTone(c);
+  var user = JSON.stringify({ context: ctx, previousTitles: recent || [],
+    columns: ks.map(function(k){ return { k: k, column: label[k], brief: brief[k], max: AI_COL_MAX[k] }; }) });
+  var nm = function(k){ return k === 'over' ? arL('Nhận định', 'Overview') : arL('Góc hài hước', 'Fun corner'); };
+  return aiGen(sys, user, c.model).then(function(t){
+    var j = aiJson(t);
+    if(!j || typeof j !== 'object') throw new Error(arL('AI trả sai định dạng', 'bad AI format'));
+    var cols = {}, bad = [];
+    ks.forEach(function(k){
+      var a = j[k] || (Array.isArray(j.columns) ? j.columns.filter(function(x){ return x && x.k === k; })[0] : null);
+      var r = aiCheck({ title: '-', body: '', max: AI_COL_MAX[k], need: [], para: true }, a, facts, names, en);
+      if(r.ok) cols[k] = { title: r.title, body: r.body };
+      else bad.push(nm(k) + ' – ' + r.why);
+    });
+    return { cols: cols, n: Object.keys(cols).length, of: ks.length, bad: bad };
+  }).catch(function(e){ return { cols: {}, n: 0, of: ks.length, bad: [ks.map(nm).join(', ') + ' – ' + String(e && e.message || e)] }; });
+}
+// 🗞️ Weekly: rewrites the lead + side stories of X (awData) and writes the AI columns → X.ai, X.cols; X.title / lines / rec follow.
+function aiWeekly(X){
+  if(aiCfg().wk !== 'ai'){ X.ai = { by: 'local' }; X.rec.ai = 'local'; return Promise.resolve(X); }
+  var list = [X.lead].concat(X.side), en = X.en, ctx = aiWkCtx(X);
+  var stories = list.map(function(s){ return { k: s.k, section: s.kick, title: awPlain(s.title), body: awPlain(s.body) }; });
+  var recent = awLog().slice(-3).map(function(r){ return r.title; }).filter(Boolean);
+  var cctx = Object.assign({ highlights: stories.map(function(s){ return s.title + '. ' + s.body.replace(/\*/g, ''); }) }, ctx);
+  return Promise.all([aiRewrite('wk', stories, ctx, en, recent), aiCols(X, cctx, recent)]).then(function(r){
+    var o = r[0], cl = r[1], a = o.ai;
+    list.forEach(function(s, i){ var x = o.res[i]; if(x){ s.title = x.title; s.body = x.body; } });
+    X.cols = cl.cols;
+    if(cl.of && !cl.why){
+      var n = (a.by === 'ai' ? a.n : 0) + cl.n, bad = (a.by === 'ai' ? a.bad : [arL('Bài', 'Stories') + ' – ' + a.why]).concat(cl.bad);
+      a = n ? { by: 'ai', model: aiModelOf(aiCfg().model), n: n, of: list.length + cl.of, bad: bad } : { by: 'local', why: bad.join('; ') };
+    }
+    X.ai = a;
+    X.title = awPlain(X.lead.title);
+    X.lines = awLines(X);
+    X.rec.title = X.title;
+    X.rec.ai = a.by === 'ai' ? a.model : 'local';
+    return X;
+  });
+}
+
+// 📰 PesNews: items of apNewsItems (text = Slack mrkdwn) → Promise {items (same tag / h), ai}. Never rejects.
+function aiNews(s, items, en){
+  if(aiCfg().news !== 'ai' || !items.length) return Promise.resolve({ items: items, ai: { by: 'local' } });
+  var un = function(t){ return String(t).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); };
+  var tags = typeof SN_TAGS !== 'undefined' ? SN_TAGS : {};
+  var list = items.map(function(it, i){ return { k: 'n' + i, section: tags[it.tag] || it.tag || '', title: '', body: un(it.text) }; });
+  return aiRewrite('news', list, { season: String(s && s.name || '') }, en, []).then(function(o){
+    return { items: items.map(function(it, i){ var r = o.res[i]; return r ? Object.assign({}, it, { text: arSlackEsc(r.body) }) : it; }), ai: o.ai };
+  });
+}
+
+// ---------- ⚙️ Setting tab ----------
+function aiReset(){ aiEdit = null; aiKeyEdit = null; aiTestMsg = ''; }
+function aiSetHtml(){
+  var c = aiCfg(), e = aiEdit, v = e || c, dis = e ? '' : ' disabled', k = aiKey(), ked = aiKeyEdit != null;
+  var sel = function(f){
+    return '<select data-ai-f="' + f + '" data-ar-key="ai|' + f + '" data-no-search' + dis + '><option value="local"' + (v[f] !== 'ai' ? ' selected' : '') + '>📝 Local</option>' +
+      '<option value="ai"' + (v[f] === 'ai' ? ' selected' : '') + '>🤖 AI</option></select>';
+  };
+  var btns = e
+    ? '<button type="button" class="primary" data-ai-save' + arTip('Lưu', 'Save') + '>💾</button><button type="button" class="ghost" data-ai-cancel' + arTip('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
+    : '<button type="button" class="ghost" data-ai-edit' + arTip('Sửa', 'Edit') + '>✏️</button>';
+  return '<h3 class="aw-h">🤖 ' + arL('AI viết bài (Google Gemini)', 'AI writer (Google Gemini)') + '</h3>' +
+    '<div class="ar-help">' + escapeHtml(arL('Code Local vẫn chọn mục và số liệu; AI viết lại lời văn và viết 2 mục Nhận định / Góc hài hước của Weekly (prompt ở tab 🗞️ Weekly). Bài nào AI ghi sai tên / số → giữ bản Local của bài đó (mục AI thì ẩn); không có key hoặc AI lỗi → 📝 Local hết. Remind và Post Round luôn Local. Key chỉ lưu trên trình duyệt này (post tay); bot GitHub dùng secret GEMINI_API_KEY.',
+      'Local code still picks the sections and facts; the AI rewrites the wording and writes the Weekly Overview / Fun corner parts (prompts in the 🗞️ Weekly tab). A story with a wrong name / number keeps its local text (an AI part is hidden); no key or an AI error → all 📝 Local. Remind and Post Round are always Local. The key is kept in this browser only (manual posts); the GitHub bot uses the GEMINI_API_KEY secret.')) + '</div>' +
+    '<div class="ar-grid"><div class="ar-wide ar-hookbox' + (ked ? ' ar-editing' : '') + '"' + arTip('Lấy key miễn phí ở aistudio.google.com → Get API key. Chỉ lưu trên trình duyệt này.', 'Free key at aistudio.google.com → Get API key. Kept in this browser only.') + '>' +
+      'Gemini API key <input type="password" autocomplete="off" spellcheck="false" class="ar-hook" data-ai-key-in data-ar-key="ai|key"' + (ked ? '' : ' disabled') +
+      ' placeholder="' + (ked || !k ? 'AIza… / AQ.…' : '') + '" value="' + escapeHtml(ked ? aiKeyEdit : k) + '">' +
+      (ked
+        ? '<button type="button" class="primary" data-ai-key-save' + arTip('Lưu key', 'Save key') + '>💾</button><button type="button" class="ghost" data-ai-key-cancel' + arTip('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
+        : '<span class="ar-lv ' + (k ? 'ar-lv-normal">✅ ' + arL('Đã cài (máy này)', 'Set (this browser)') : 'ar-lv-off">' + arL('Chưa có', 'Missing')) + '</span>' +
+          '<button type="button" class="ghost" data-ai-key-edit' + arTip('Sửa key', 'Edit key') + '>✏️</button>') + '</div></div>' +
+    '<div class="ar-grid ar-setbox' + (e ? ' ar-editing' : '') + '">' +
+      '<label>🗞️ Weekly ' + sel('wk') + '</label>' +
+      '<label>📰 PesNews ' + sel('news') + '</label>' +
+      '<label' + arTip('Tên model Gemini, vd gemini-3.5-flash-lite', 'Gemini model name, e.g. gemini-3.5-flash-lite') + '>Model <input type="text" spellcheck="false" data-ai-f="model" data-ar-key="ai|model"' + dis + ' value="' + escapeHtml(v.model) + '"></label>' +
+      '<span class="ar-setact">' + btns + '</span>' +
+      '<label class="ar-wide ai-tone"' + arTip('Yêu cầu cho AI về giọng văn / cách viết (nhiều dòng, tối đa ' + AI_TONE_MAX + ' ký tự). Luật giữ đúng tên / số liệu luôn được ưu tiên.',
+        'Instructions for the AI on tone / writing style (multi-line, max ' + AI_TONE_MAX + ' characters). The rules on exact names / numbers always win.') + '>' +
+        '<span>' + arL('Giọng văn', 'Tone') + '<br><small>' + String(v.tone || '').length + '/' + AI_TONE_MAX + '</small></span>' +
+        '<textarea rows="' + (e ? 6 : Math.min(6, Math.max(1, String(v.tone || '').split('\n').length))) + '" maxlength="' + AI_TONE_MAX + '" data-ai-f="tone" data-ar-key="ai|tone"' + dis +
+        ' placeholder="' + escapeHtml(arL('(mặc định) hài hước, cà khịa nhẹ kiểu báo thể thao, thân thiện', '(default) witty, playful sports-tabloid banter, friendly')) + '">' + escapeHtml(v.tone) + '</textarea></label>' +
+    '</div>' +
+    '<div class="ar-statusrow"><button type="button" class="ghost" data-ai-test' + (aiTesting || !k ? ' disabled' : '') +
+      arTip('Gọi thử Gemini bằng key của máy này', 'Call Gemini once with this browser\'s key') + '>🧪 Test AI</button>' +
+      '<span class="ar-status">' + escapeHtml(aiTesting ? '⏳ …' : aiTestMsg) + '</span></div>';
+}
+function aiSaveKey(){
+  if(aiKeyEdit == null) return true;
+  var v = String(aiKeyEdit).trim(), old = aiKey();
+  if(v && !AI_KEY_RE.test(v)){ alert(arL('Key không hợp lệ (Google AI Studio → Get API key, dạng AIza… hoặc AQ.…).', 'Invalid key (Google AI Studio → Get API key, looks like AIza… or AQ.…).')); return false; }
+  if(v !== old){
+    if(!confirm(v ? arL('Lưu Gemini API key trên trình duyệt này (không đồng bộ lên cloud)?', 'Save the Gemini API key in this browser (not synced to the cloud)?')
+      : arL('Xoá Gemini API key khỏi trình duyệt này?', 'Remove the Gemini API key from this browser?'))) return false;
+    try { if(v) localStorage.setItem(AI_KEY_LS, v); else localStorage.removeItem(AI_KEY_LS); } catch(e){ alert(String(e)); return false; }
+    aiTestMsg = '';
+    toast('💾 ' + arL('Đã lưu', 'Saved'));
+  }
+  aiKeyEdit = null;
+  return true;
+}
+function aiSaveSet(){
+  var d = aiEdit;
+  if(!d) return true;
+  var c = aiCfg(), model = String(d.model || '').trim();
+  // Keep the line breaks; tidy spaces and blank lines.
+  var tone = String(d.tone || '').replace(/\r/g, '').split('\n').map(function(l){ return l.replace(/[ \t]+/g, ' ').trim(); }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  var wk = d.wk === 'ai' ? 'ai' : 'local', news = d.news === 'ai' ? 'ai' : 'local';
+  if(!AI_MODEL_RE.test(model)){ alert(arL('Tên model không hợp lệ (vd gemini-3.5-flash-lite).', 'Invalid model name (e.g. gemini-3.5-flash-lite).')); return false; }
+  if(tone.length > AI_TONE_MAX){ alert(arL('Giọng văn tối đa ' + AI_TONE_MAX + ' ký tự (hiện ' + tone.length + ').', 'Tone: ' + AI_TONE_MAX + ' characters max (now ' + tone.length + ').')); return false; }
+  var short = function(t){ t = String(t || '').replace(/\s+/g, ' '); return t ? (t.length > 80 ? t.slice(0, 80) + '… (' + t.length + ')' : t) : arL('(mặc định)', '(default)'); };
+  var w = function(x){ return x === 'ai' ? '🤖 AI' : '📝 Local'; }, ch = [];
+  if(wk !== c.wk) ch.push('🗞️ Weekly: ' + w(c.wk) + '  →  ' + w(wk));
+  if(news !== c.news) ch.push('📰 PesNews: ' + w(c.news) + '  →  ' + w(news));
+  if(model !== c.model) ch.push('Model: ' + c.model + '  →  ' + model);
+  if(tone !== c.tone) ch.push(arL('Giọng văn', 'Tone') + ': ' + short(c.tone) + '  →  ' + short(tone));
+  if(!ch.length){ aiEdit = null; return true; }
+  if(!confirm(arL('Lưu cài đặt AI?', 'Save the AI settings?') + '\n\n• ' + ch.join('\n• ') +
+    ((wk === 'ai' || news === 'ai') ? '\n\nℹ️ ' + arL('Post tay cần Gemini key trên máy này; bot GitHub cần secret GEMINI_API_KEY. Thiếu key → tự dùng 📝 Local.',
+      'Manual posts need a Gemini key in this browser; the GitHub bot needs the GEMINI_API_KEY secret. No key → 📝 Local.') : ''))) return false;
+  var st = state.autoRemind || (state.autoRemind = {});
+  st.ai = { wk: wk, news: news, model: model, tone: tone };
+  saveAll();
+  aiEdit = null;
+  toast('💾 ' + arL('Đã lưu', 'Saved'));
+  return true;
+}
+function aiTest(){
+  if(aiTesting) return;
+  var model = (aiEdit && AI_MODEL_RE.test(String(aiEdit.model || '').trim())) ? String(aiEdit.model).trim() : aiCfg().model, t0 = Date.now();
+  aiTesting = true;
+  arRender();
+  aiGen('Reply with JSON only: {"msg":"<one short, fun greeting (max 15 words) in ' + (crL('', 'en') === 'en' ? 'English' : 'Vietnamese') + ' for an office eFootball club>"}', 'ping', model)
+    .then(function(t){ var j = aiJson(t), mu = aiModelOf(model); aiTestMsg = '✅ ' + (mu !== model ? model + ' → ' + mu + arL(' (model cũ đã ngừng, hãy đổi Model thành ', ' (old model retired, set Model to ') + mu + ')' : model) + ' · ' + ((Date.now() - t0) / 1000).toFixed(1) + 's · ' + aiClean(j && j.msg || t).slice(0, 160); },
+      function(e){
+        var m = String(e && e.message || e);
+        aiTestMsg = '❌ ' + m + (/HTTP 404/.test(m) ? arL(' → kiểm tra tên model', ' → check the model name') : /HTTP 4(00|03)/.test(m) ? arL(' → kiểm tra key', ' → check the key') : '');
+      })
+    .then(function(){ aiTesting = false; arRender(); });
+}
+// Click / input of the AI box (called by arClick / arInput) → true when handled.
+function aiClick(e){
+  var t = e.target, kb = t.closest('[data-ai-key-edit],[data-ai-key-cancel],[data-ai-key-save]');
+  if(kb){
+    if(kb.hasAttribute('data-ai-key-edit')) aiKeyEdit = aiKey();
+    else if(kb.hasAttribute('data-ai-key-cancel')) aiKeyEdit = null;
+    else if(!aiSaveKey()) return true;
+    arRender();
+    if(aiKeyEdit != null){ var ki = arDlg && arDlg.querySelector('[data-ai-key-in]'); if(ki) try { ki.focus(); } catch(e2){} }
+    return true;
+  }
+  var sb = t.closest('[data-ai-edit],[data-ai-cancel],[data-ai-save]');
+  if(sb){
+    if(sb.hasAttribute('data-ai-edit')){ var c = aiCfg(); aiEdit = { wk: c.wk, news: c.news, model: c.model, tone: c.tone }; }
+    else if(sb.hasAttribute('data-ai-cancel')) aiEdit = null;
+    else if(!aiSaveSet()) return true;
+    arRender();
+    return true;
+  }
+  if(t.closest('[data-ai-test]')){ aiTest(); return true; }
+  return false;
+}
+function aiInput(e){
+  var t = e.target;
+  if(t.hasAttribute('data-ai-key-in')){ if(aiKeyEdit != null) aiKeyEdit = t.value; return true; }
+  var f = t.getAttribute('data-ai-f');
+  if(f){
+    if(aiEdit) aiEdit[f] = t.value;
+    var cn = f === 'tone' && t.parentNode && t.parentNode.querySelector('small');
+    if(cn) cn.textContent = t.value.length + '/' + AI_TONE_MAX;
+    return true;
+  }
+  return false;
+}

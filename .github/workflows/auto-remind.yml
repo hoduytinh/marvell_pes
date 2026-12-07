@@ -9,6 +9,7 @@ name: Auto (Slack)
 #   🗞️ Weekly     — PesNews Weekly ON: on the ticked days after the set time, once a day, the front page is drawn in headless
 #                   Chrome (preinstalled on ubuntu-latest), saved to PesNews_Weekly/ and posted to Slack.
 # Webhook: the one saved in the app (⚙️ Setting); if none, the SLACK_WEBHOOK repository secret.
+# 🤖 AI writer (⚙️ Setting → Weekly / PesNews = AI): GEMINI_API_KEY repository secret (no secret → Local text).
 on:
   schedule:
     - cron: '7,37 * * * *'
@@ -44,3 +45,4 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           DRY_RUN: ${{ (inputs.dry_run == true || inputs.dry_run == 'true') && '1' || '0' }}
           SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

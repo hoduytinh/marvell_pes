@@ -181,6 +181,9 @@ dialog::backdrop{background:rgba(2,6,23,.55);backdrop-filter:blur(3px);-webkit-b
 .aw-wait{padding:30px;text-align:center}
 .aw-txt{margin-top:8px;font-size:12px}
 .aw-txt pre{white-space:pre-wrap;max-height:30vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px}
+.apn-dlg{width:min(760px,94vw)}
+.apn-dlg .apn-th{display:flex;align-items:center;gap:6px;font-size:13px}
+.apn-msg{max-height:62vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:8px;padding:12px 14px;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
 .aw-set .aw-line{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
 .aw-set .aw-line>b{min-width:110px}
 .ar-grid.ar-setbox .aw-chk input[type=checkbox]:disabled{-webkit-appearance:checkbox;appearance:auto;opacity:.8;cursor:default}
@@ -679,6 +682,10 @@ button.ar-toggle.on{border-color:#22c55e;color:#22c55e;background:rgba(34,197,94
 .ar-grid label{display:flex;align-items:center;gap:6px}
 .ar-grid .ar-wide{flex:1 1 100%}
 .ar-grid .ar-wide input{flex:1}
+.ar-grid label.ai-tone{align-items:flex-start}
+.ar-grid label.ai-tone small{opacity:.65;font-size:11px}
+.ai-tone textarea{flex:1;min-height:2.2em;resize:vertical;font:inherit;line-height:1.4;white-space:pre-wrap}
+.ar-grid.ar-setbox textarea:disabled{opacity:1;background:transparent;border-color:transparent;color:inherit;cursor:default;resize:none}
 .ar-num{width:60px}
 .ar-help{font-size:12px;margin:4px 0 10px}
 .ar-grid .ar-hookbox{display:flex;align-items:center;gap:6px}

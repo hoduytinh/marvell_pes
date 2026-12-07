@@ -17,7 +17,9 @@
 //      the front page is drawn by the app's own code in headless Chrome (CHROME_PATH or google-chrome), the JPEG is
 //      committed to PesNews_Weekly/ and posted to Slack (image block; text if the image fails). Record in autoRemind.wkLog.
 // Webhook: the one saved in the app; if none, the SLACK_WEBHOOK secret (lets you keep it out of the public data file).
-// Env: GITHUB_TOKEN (contents: write), GITHUB_REPOSITORY (owner/repo), BRANCH (default main), DRY_RUN=1, SLACK_WEBHOOK, CHROME_PATH.
+// 🤖 AI writer (⚙️ Setting → Weekly / PesNews = AI): GEMINI_API_KEY secret; the key never enters the data file or the
+// Chrome page (the page calls a local /__ai route that adds it). No key / AI error → Local text.
+// Env: GITHUB_TOKEN (contents: write), GITHUB_REPOSITORY (owner/repo), BRANCH (default main), DRY_RUN=1, SLACK_WEBHOOK, CHROME_PATH, GEMINI_API_KEY.
 'use strict';
 
 const REPO = process.env.GITHUB_REPOSITORY;
@@ -25,10 +27,11 @@ const BRANCH = process.env.BRANCH || 'main';
 const TOKEN = process.env.GITHUB_TOKEN;
 const DRY = process.env.DRY_RUN === '1';
 const SLACK = String(process.env.SLACK_WEBHOOK || '').trim();
+const AI_KEY = String(process.env.GEMINI_API_KEY || '').trim();
 const API = 'https://api.github.com/repos/' + REPO;
 const HOOK_RE = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_\/-]+$/;
 const APP_FILES = ['core/util.js', 'features/team-matches.js', 'features/career.js', 'features/admin-fixtures.js',
-  'features/result-submit.js', 'features/season-meta.js', 'features/auto-remind.js', 'features/auto-post.js', 'features/auto-weekly.js',
+  'features/result-submit.js', 'features/season-meta.js', 'features/auto-remind.js', 'features/auto-post.js', 'features/auto-weekly.js', 'features/auto-ai.js',
   'features/news-bank.js', 'features/news-gossip.js']
   .concat(['bank-1', 'bank-2', 'bank-3', 'bank-4', 'bank-5', 'bank-6', 'bank-7', 'gossip-1', 'gossip-2'].map(f => 'features/news-en/' + f + '.js'))
   .concat(['features/season-news.js', 'modes/cup.js', 'modes/double-elim.js', 'modes/swiss.js', 'modes/chess-swiss.js',
@@ -115,6 +118,7 @@ function loadApp(){
   vm.runInContext(BOT_SHIMS, sb, { filename: 'bot-shims.js' });
   sb.setTimeout = setTimeout; sb.clearTimeout = clearTimeout;
   sb.arPost = slackPost;
+  sb.AI_KEY = AI_KEY;
   return sb;
 }
 
@@ -241,9 +245,11 @@ async function autoNews(ctx, st, out, o){
       } else {
         const hook = ctx.arDec(ctx.arCfg().hook);
         for(let i = 0; i < due.k; i++){
-          const items = ctx.apNewsItems(s, due.n, L.h);
-          if(!items.length){ o.log('📰 ' + name + ': no news'); break; }
+          const items0 = ctx.apNewsItems(s, due.n, L.h);
+          if(!items0.length){ o.log('📰 ' + name + ': no news'); break; }
+          const w = await ctx.aiNews(s, items0, en), items = w.items;
           const x = th[Math.floor(Math.random() * th.length)], m = ctx.apNewsMsg(s, items), label = name + ' · ' + x.round;
+          if(ctx.aiCfg().news === 'ai') o.log('📰 ' + label + ': ' + ctx.aiLabel(w.ai));
           if(o.dry){ o.log('(dry) 📰 ' + label + '\n' + m.text); L.h = L.h.concat(items.map(it => it.h)); continue; }
           try {
             if(!hook) throw new Error('no Slack webhook');
@@ -278,7 +284,7 @@ async function weeklyRender(sys, st, now){
   const MIME = { '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
     '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
   const page = '<!doctype html><meta charset="utf-8"><body><script>localStorage.setItem("pesLang","vi");' +
-    'var __st=setTimeout,__si=setInterval;setTimeout=function(){return 0};setInterval=function(){return 0};</script>' +
+    'var __st=setTimeout,__si=setInterval;setTimeout=function(){return 0};setInterval=function(){return 0};' + (AI_KEY ? 'var AI_PROXY="/__ai";' : '') + '</script>' +
     APP_FILES.map(f => '<script src="/assets/js/' + f + '"></script>').join('') +
     '<script>setTimeout=__st;setInterval=__si;\n' + BOT_SHIMS + '\n' +
     'function fetchAsDataUrl(u){return fetch(u).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.blob()}).then(function(b){' +
@@ -288,6 +294,25 @@ async function weeklyRender(sys, st, now){
     const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if(u === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(page); }
     if(u === '/__state.json') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(stJson); }
+    // 🤖 Gemini proxy for the page: {model, req} → generateContent with the GEMINI_API_KEY secret.
+    if(u === '/__ai' && req.method === 'POST' && AI_KEY){
+      let b = '';
+      req.on('data', d => { b += d; if(b.length > 2e6) req.destroy(); });
+      req.on('end', async () => {
+        try {
+          const j = JSON.parse(b);
+          if(!/^[A-Za-z0-9_.-]{3,60}$/.test(j.model || '')) throw new Error('bad model');
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + j.model + ':generateContent', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': AI_KEY }, body: JSON.stringify(j.req) });
+          res.writeHead(r.status, { 'Content-Type': 'application/json' });
+          res.end(await r.text());
+        } catch(e){
+          res.writeHead(502, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: { message: 'proxy: ' + (e && e.message || e) } }));
+        }
+      });
+      return;
+    }
     const f = path.resolve(root, '.' + u);
     if(!f.startsWith(root + path.sep) || !/^\/(assets|logos|photos)\//.test(u)) { res.writeHead(404); return res.end(); }
     fs.readFile(f, (err, b) => {
@@ -334,7 +359,7 @@ async function weeklyRender(sys, st, now){
       await new Promise(r => setTimeout(r, 500));
     }
     return await ev('fetch("/__state.json").then(function(r){ return r.json(); }).then(function(st){ return awBotRun(st, ' +
-      JSON.stringify(sys) + ', ' + now + '); })', 120000);
+      JSON.stringify(sys) + ', ' + now + '); })', 240000);
   } finally {
     try { ws && ws.close(); } catch(e){}
     ch.kill('SIGKILL');
@@ -348,7 +373,7 @@ async function autoWeekly(ctx, sys, st, out, o){
   const due = ctx.awDue();
   if(!due.ok){ o.log('🗞️ weekly: ' + due.why); return; }
   const W = await weeklyRender(sys, st, Date.now()), rec = W.rec;
-  o.log('🗞️ weekly No.' + rec.no + ': ' + W.w + 'x' + W.h + ', ' + Math.round(W.b64.length * 0.75 / 1024) + ' KB · ' + rec.title);
+  o.log('🗞️ weekly No.' + rec.no + ': ' + W.w + 'x' + W.h + ', ' + Math.round(W.b64.length * 0.75 / 1024) + ' KB · ' + rec.title + (W.ai ? ' · ' + ctx.aiLabel(W.ai) : ''));
   if(o.dry){ o.log('(dry) 🗞️\n' + W.lines.join('\n')); return; }
   const hook = ctx.arDec(ctx.arCfg().hook);
   if(!hook) throw new Error('no Slack webhook');

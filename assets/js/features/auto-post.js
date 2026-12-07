@@ -765,9 +765,11 @@ function apNewsBody(){
       '<td><input type="number" min="1" max="10" class="ar-num" data-apn-f="k"' + a + dis + ' data-ar-key="nk|' + escapeHtml(sid) + '" value="' + escapeHtml(ed ? ed.k : c.k + '') + '"></td>' +
       '<td>' + (th ? '💬 ' + th : '<span class="ar-lv ar-lv-high"' + arTip('Không có vòng đang đá nào có link thread → các lượt không post thật nhưng vẫn được tính', 'No round in progress has a thread link → posts are not really sent but still counted') + '>⚠️ 0</span>') + '</td>' +
       '<td>' + plan + '</td>' +
-      '<td class="ar-act">' + apBtns(!!ed, a, 'news') + (ed ? '' : '<button type="button" class="ghost" data-apn-send' + a + (th && !wkend ? '' : ' disabled') +
+      '<td class="ar-act">' + apBtns(!!ed, a, 'news') + (ed ? '' : '<button type="button" class="ghost" data-apn-send' + a +
+          arTip('Xem trước 1 lượt tin (không post)', 'Preview one batch (no post)') + '>👁️</button>' +
+        '<button type="button" class="ghost" data-apn-send' + a + (th && !wkend ? '' : ' disabled') +
         (wkend ? arTip('Thứ 7 / Chủ nhật: không post PesNews', 'Saturday / Sunday: no PesNews')
-          : arTip('Post ngay 1 lượt tin vào thread của 1 vòng đang đá (không tính vào lượt tự động)', 'Post one batch now into a round thread (not counted as an auto post)')) + '>📣</button>') + '</td></tr>';
+          : arTip('Dựng 1 lượt tin, xem trước rồi post vào thread của 1 vòng đang đá (không tính vào lượt tự động)', 'Build one batch, preview it, then post it into a round thread (not counted as an auto post)')) + '>📣</button>') + '</td></tr>';
   }).join('');
   return '<div class="ar-grid ar-setbox' + (w ? ' ar-editing' : '') + '">' +
       '<label>' + arL('Khung giờ post (giờ VN) từ', 'Post window (Vietnam) from') + ' <input type="time" data-apw-f="from" data-ar-key="nw|from"' + wdis + ' value="' + escapeHtml(wv.from) + '"></label>' +
@@ -870,16 +872,81 @@ function apSaveLang(){
   return true;
 }
 
+// 👁️ / 📣 by hand: build one batch (AI when set) → preview dialog (thread picker, 🔄 rebuild) → 📤 Post.
+var apNewsBusy = false, apNewsCur = null;
+function apNewsDlg(){
+  var d = document.getElementById('apNewsDlg');
+  if(!d){
+    d = document.createElement('dialog');
+    d.id = 'apNewsDlg';
+    d.className = 'ap-img-dlg apn-dlg';
+    d.addEventListener('click', apNewsDlgClick);
+    d.addEventListener('close', function(){ apNewsCur = null; });
+    document.body.appendChild(d);
+  }
+  if(typeof d.showModal === 'function'){ if(!d.open) d.showModal(); } else d.setAttribute('open', '');
+  return d;
+}
+function apNewsHead(t, acts){
+  return '<div class="ap-img-head"><b>📰 ' + t + '</b><span class="ap-img-acts">' + (acts || '') + '<button type="button" class="ghost" data-apn-close>✕</button></span></div>';
+}
+// Slack mrkdwn (already Slack-escaped) → safe HTML, close to what Slack shows.
+function apMdHtml(t){
+  return escapeHtml(String(t || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))
+    .replace(/\*([^*\n]+)\*/g, '<b>$1</b>')
+    .replace(/(^|[\s(—])_([^_\n]+)_(?=$|[\s).,!?:;—])/gm, '$1<i>$2</i>')
+    .replace(/\n/g, '<br>');
+}
 function apSendNews(sid){
-  var s = state.seasons[sid], c = apNewsCfg(s), hook = arDec(arCfg().hook), th = apNewsThreads(sid);
-  if(!s || !th.length || apWeekend(arToday())) return;
-  if(!hook){ alert(arL('Chưa có Slack webhook (tab ⚙️ Setting).', 'No Slack webhook (⚙️ Setting tab).')); return; }
-  var items = apNewsIn(apLang('news') === 'en', function(){ return apNewsItems(s, c.n, apNewsLog(sid).h); });
-  if(!items.length){ alert(arL('Giải này chưa có tin PesNews nào.', 'This season has no PesNews yet.')); return; }
-  var x = th[Math.floor(Math.random() * th.length)], m = apNewsIn(apLang('news') === 'en', function(){ return apNewsMsg(s, items); });
-  if(!confirm(arL('Post vào thread ', 'Post into the thread of ') + x.round + '?\n\n' + m.text)) return;
-  arPost(hook, m.text, x.ts, m.blocks).then(function(){ toast('📰 ' + arL('Đã post PesNews vào ', 'PesNews posted into ') + x.round); },
-    function(e){ toast('⚠️ ' + (e && e.message || e)); });
+  var s = state.seasons[sid];
+  if(!s || apNewsBusy) return;
+  var c = apNewsCfg(s), en = apLang('news') === 'en', d = apNewsDlg(), title = 'PesNews · ' + escapeHtml(s.name || sid);
+  var items = apNewsIn(en, function(){ return apNewsItems(s, c.n, apNewsLog(sid).h); });
+  if(!items.length){ d.innerHTML = apNewsHead(title) + '<div class="ar-help">⚠️ ' + arL('Giải này chưa có tin PesNews nào.', 'This season has no PesNews yet.') + '</div>'; return; }
+  var useAi = typeof aiNews === 'function' && aiCfg().news === 'ai';
+  apNewsBusy = true;
+  d.innerHTML = apNewsHead(title) + '<div class="aw-wait">⏳ ' + arL('Đang dựng tin…', 'Building the news…') + (useAi ? ' 🤖 ' + arL('(AI đang viết)', '(AI writing)') : '') + '</div>';
+  (useAi ? apNewsIn(en, function(){ return aiNews(s, items, en); }) : Promise.resolve({ items: items, ai: null })).then(function(o){
+    apNewsBusy = false;
+    if(!d.open) return;
+    var m = apNewsIn(en, function(){ return apNewsMsg(s, o.items); });
+    var th = apNewsThreads(sid), hook = !!arCfg().hook, wk = apWeekend(arToday());
+    var why = !hook ? arL('Chưa có Slack webhook (tab ⚙️ Setting)', 'No Slack webhook (⚙️ Setting tab)')
+      : !th.length ? arL('Không có vòng đang đá nào có link thread', 'No round in progress has a thread link')
+      : wk ? arL('Thứ 7 / Chủ nhật: không post PesNews', 'Saturday / Sunday: no PesNews') : '';
+    var pick = th[Math.floor(Math.random() * th.length)];
+    apNewsCur = { sid: sid, m: m, n: o.items.length, ai: o.ai, th: th };
+    d.innerHTML = apNewsHead(title,
+        '<button type="button" class="ghost" data-apn-reroll' + arTip('Dựng lại (bốc tin khác)', 'Rebuild (draw other news)') + '>🔄</button>' +
+        (th.length ? '<label class="apn-th">💬 ' + arL('Thread', 'Thread') + ' <select data-apn-th data-no-search>' + th.map(function(x, i){
+          return '<option value="' + i + '"' + (x === pick ? ' selected' : '') + '>' + escapeHtml(x.round) + '</option>'; }).join('') + '</select></label>' : '') +
+        '<button type="button" class="primary" data-apn-go' + (why ? ' disabled' + arTip(why, why) : arTip('Post tin này vào thread đã chọn', 'Post this into the chosen thread')) + '>📤 Post</button>') +
+      '<div class="muted aw-info">' + o.items.length + arL(' tin', ' item(s)') + ' · ' + apLangTxt(en ? 'en' : 'vi') +
+        (o.ai && typeof aiLabel === 'function' ? ' · ' + escapeHtml(aiLabel(o.ai)) : '') + (why ? '<br>⚠️ ' + escapeHtml(why) : '') + '</div>' +
+      '<div class="apn-msg">' + apMdHtml(m.text) + '</div>' +
+      '<details class="aw-txt"><summary>' + arL('Nội dung gốc (Slack mrkdwn)', 'Raw message (Slack mrkdwn)') + '</summary><pre>' + escapeHtml(m.text) + '</pre></details>';
+  }, function(err){
+    apNewsBusy = false;
+    d.innerHTML = apNewsHead(title) + '<div class="ar-help">⚠️ ' + escapeHtml(String(err && err.message || err)) + '</div>';
+  });
+}
+function apNewsDlgClick(e){
+  var d = e.currentTarget, t = e.target, X = apNewsCur;
+  if(t === d || t.closest('[data-apn-close]')){ d.close(); return; }
+  if(t.closest('[data-apn-reroll]')){ if(X) apSendNews(X.sid); return; }
+  if(!t.closest('[data-apn-go]') || !X) return;
+  var hook = arDec(arCfg().hook), sel = d.querySelector('[data-apn-th]'), x = X.th[sel ? +sel.value : 0];
+  if(!hook || !x) return;
+  if(!confirm(arL('Post ' + X.n + ' tin PesNews vào thread ', 'Post ' + X.n + ' PesNews item(s) into the thread of ') + x.round + '?' +
+    (X.ai && typeof aiLabel === 'function' ? '\n\n' + aiLabel(X.ai) : ''))) return;
+  d.querySelectorAll('button, select').forEach(function(b){ if(!b.hasAttribute('data-apn-close')) b.disabled = true; });
+  arPost(hook, X.m.text, x.ts, X.m.blocks).then(function(){
+    toast('📰 ' + arL('Đã post PesNews vào ', 'PesNews posted into ') + x.round);
+    if(d.open) d.close();
+  }, function(err){
+    toast('⚠️ ' + (err && err.message || err));
+    d.querySelectorAll('button, select').forEach(function(b){ b.disabled = false; });
+  });
 }
 
 function apPostToggle(sid){
