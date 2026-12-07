@@ -318,7 +318,7 @@ function aiNews(s, items, en){
 }
 
 // ---------- ⚙️ Setting tab ----------
-function aiReset(){ aiEdit = null; aiKeyEdit = null; aiTestMsg = ''; }
+function aiReset(){ aiEdit = null; aiKeyEdit = null; aiTestMsg = ''; if(typeof teoReset === 'function') teoReset(); }
 function aiSetHtml(){
   var c = aiCfg(), e = aiEdit, v = e || c, dis = e ? '' : ' disabled', k = aiKey(), ked = aiKeyEdit != null;
   var sel = function(f){
@@ -351,7 +351,8 @@ function aiSetHtml(){
     '</div>' +
     '<div class="ar-statusrow"><button type="button" class="ghost" data-ai-test' + (aiTesting || !k ? ' disabled' : '') +
       arTip('Gọi thử Gemini bằng key của máy này', 'Call Gemini once with this browser\'s key') + '>🧪 Test AI</button>' +
-      '<span class="ar-status">' + escapeHtml(aiTesting ? '⏳ …' : aiTestMsg) + '</span></div>';
+      '<span class="ar-status">' + escapeHtml(aiTesting ? '⏳ …' : aiTestMsg) + '</span></div>' +
+    (typeof teoSetHtml === 'function' ? teoSetHtml() : '');
 }
 function aiSaveKey(){
   if(aiKeyEdit == null) return true;
@@ -408,6 +409,7 @@ function aiTest(){
 }
 // Click / input of the AI box (called by arClick / arInput) → true when handled.
 function aiClick(e){
+  if(typeof teoClick === 'function' && teoClick(e)) return true;
   var t = e.target, kb = t.closest('[data-ai-key-edit],[data-ai-key-cancel],[data-ai-key-save]');
   if(kb){
     if(kb.hasAttribute('data-ai-key-edit')) aiKeyEdit = aiKey();
@@ -429,6 +431,7 @@ function aiClick(e){
   return false;
 }
 function aiInput(e){
+  if(typeof teoInput === 'function' && teoInput(e)) return true;
   var t = e.target;
   if(t.hasAttribute('data-ai-key-in')){ if(aiKeyEdit != null) aiKeyEdit = t.value; return true; }
   var f = t.getAttribute('data-ai-f');

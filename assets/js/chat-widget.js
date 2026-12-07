@@ -288,6 +288,15 @@
       '#chatSendBtn{flex:0 0 auto;border:none;border-radius:10px;padding:9px 14px;background:linear-gradient(135deg,var(--c-send1,#22c55e),var(--c-send2,#06b6d4));color:#fff;font-weight:800;cursor:pointer}',
       '#chatSendBtn:disabled{opacity:.5;cursor:not-allowed}',
       '#chatNotice{font-size:11px;color:var(--c-muted);padding:0 2px}',
+      // 🤖 TeoRobot (features/teo-bot.js)
+      '.chat-msg.bot{background:linear-gradient(135deg,rgba(139,92,246,.14),rgba(236,72,153,.12));border-color:rgba(139,92,246,.45)}',
+      '.chat-msg.bot .chat-text{white-space:pre-wrap}',
+      '.chat-msg.bot.typing .chat-text{opacity:.75;font-style:italic}',
+      '.chat-text .chat-at{color:#8b5cf6;font-weight:800}',
+      '.chat-msg.me .chat-text .chat-at{color:#fff;text-decoration:underline}',
+      '#chatTeoBtn{flex:0 0 auto;border:1px solid var(--c-control-border);background:var(--c-control-bg);border-radius:10px;font-size:18px;cursor:pointer;padding:8px 10px;line-height:1}',
+      '#chatAtHint{display:none;align-self:flex-start;border:1px solid rgba(139,92,246,.5);background:var(--c-control-bg);color:var(--c-text);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer}',
+      '#chatAtHint.show{display:inline-block}',
       '@media (max-width:700px){#chatFab{right:12px;bottom:64px}#chatPanel{right:12px;bottom:118px;width:calc(100vw - 16px);height:70vh}#chatInvite{right:12px;bottom:110px;max-width:200px}}'
     ].join('');
     document.head.appendChild(style);
@@ -341,8 +350,10 @@
           '<div id="chatInputBar">',
             '<div id="chatNotice"></div>',
             '<div id="chatEmojiBar"></div>',
+            '<button id="chatAtHint" type="button" title="Tab">🤖 @TeoRobot</button>',
             '<div id="chatInputRow">',
               '<button id="chatEmojiToggle" type="button" title="Emoji">😊</button>',
+              '<button id="chatTeoBtn" type="button" title="Hỏi TeoRobot" style="display:none">🤖</button>',
               '<textarea id="chatText" rows="1" placeholder="Nhập tin nhắn… (Enter để gửi)"></textarea>',
               '<button id="chatSendBtn" type="button">Gửi</button>',
             '</div>',
@@ -397,6 +408,53 @@
     var textEl = document.getElementById('chatText');
     var sendBtnEl = document.getElementById('chatSendBtn');
     var badgeEl = document.getElementById('chatBadge');
+    var teoBtnEl = document.getElementById('chatTeoBtn');
+    var atHintEl = document.getElementById('chatAtHint');
+
+    // 🤖 TeoRobot: "@TeoRobot câu hỏi" → features/teo-bot.js (window.teoBotAsk) trả lời, đăng vào chat tên TEO_NAME.
+    var TEO_NAME = '🤖 TeoRobot';
+    var TEO_AT_RE = /@teo\s?robot\b/i, TEO_AT_RE_G = /@teo\s?robot\b/gi;
+    var teoBusy = false, lastList = [];
+    function teoOn() {
+      try { return typeof window.teoBotOn === 'function' && !!window.teoBotOn(); } catch(_) { return false; }
+    }
+    function askTeo(name, text) {
+      if(teoBusy) { noticeEl.textContent = '🤖 TeoRobot đang trả lời câu trước, chờ chút nhé.'; return; }
+      var q = text.replace(TEO_AT_RE_G, ' ').replace(/\s+/g, ' ').trim() || 'Xin chào';
+      var hist = lastList.filter(function(m){ return m && m.text; }).slice(-9, -1);
+      teoBusy = true;
+      noticeEl.textContent = '';
+      renderMessages(lastList);
+      window.teoBotAsk(q, name, hist).then(function(r){
+        return postMessage(TEO_NAME, r.answer);
+      }).catch(function(err){
+        noticeEl.textContent = '🤖 ' + (typeof window.teoBotErr === 'function' ? window.teoBotErr(err) : (err && err.message || 'lỗi'));
+      }).finally(function(){
+        teoBusy = false;
+        refreshMessages(true);
+      });
+    }
+    // "@", "@te"… trước con trỏ → gợi ý @TeoRobot (bấm chip hoặc Tab).
+    function atWord() {
+      var pos = textEl.selectionStart || 0, m = /(^|\s)@([A-Za-z]{0,8})$/.exec(textEl.value.slice(0, pos));
+      return m && 'teorobot'.indexOf(m[2].toLowerCase()) === 0 ? m[2] : null;
+    }
+    function syncAtHint() {
+      atHintEl.classList.toggle('show', teoOn() && atWord() != null);
+    }
+    function pickTeo() {
+      var w = atWord();
+      if(w != null) {
+        var pos = textEl.selectionStart || 0, start = pos - w.length - 1;
+        textEl.value = textEl.value.slice(0, start) + '@TeoRobot ' + textEl.value.slice(pos);
+        textEl.selectionStart = textEl.selectionEnd = start + 10;
+      } else if(!TEO_AT_RE.test(textEl.value)) {
+        textEl.value = '@TeoRobot ' + textEl.value.replace(/^\s+/, '');
+        textEl.selectionStart = textEl.selectionEnd = textEl.value.length;
+      }
+      atHintEl.classList.remove('show');
+      textEl.focus();
+    }
 
     // Build emoji buttons (dedupe giữ thứ tự)
     var seenEmoji = Object.create(null);
@@ -461,6 +519,7 @@
         noticeEl.textContent = '';
         sendBtnEl.disabled = false;
       }
+      teoBtnEl.style.display = teoOn() ? '' : 'none';
       refreshMessages(true);
       startPolling();
     }
@@ -474,13 +533,14 @@
       }
       var atBottom = (messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight) < 60;
       messagesEl.innerHTML = list.map(function(m){
-        var mine = (m.name || '').toLowerCase() === me;
-        return '<div class="chat-msg' + (mine ? ' me' : '') + '">' +
+        var mine = (m.name || '').toLowerCase() === me, bot = m.name === TEO_NAME;
+        return '<div class="chat-msg' + (mine ? ' me' : '') + (bot ? ' bot' : '') + '">' +
           '<div class="chat-meta"><span class="chat-name no-i18n">' + escapeHtml(m.name || '?') + '</span>' +
           '<span class="chat-time">' + fmtTime(m.ts) + '</span></div>' +
-          '<div class="chat-text no-i18n">' + emojifyHtml(escapeHtml(m.text || '')) + '</div>' +
+          '<div class="chat-text no-i18n">' + emojifyHtml(escapeHtml(m.text || '')).replace(TEO_AT_RE_G, function(x){ return '<span class="chat-at">' + x + '</span>'; }) + '</div>' +
         '</div>';
-      }).join('');
+      }).join('') + (teoBusy ? '<div class="chat-msg bot typing"><div class="chat-meta"><span class="chat-name no-i18n">' + escapeHtml(TEO_NAME) +
+        '</span></div><div class="chat-text">đang trả lời…</div></div>' : '');
       if(atBottom || list.length !== lastRenderedCount) {
         messagesEl.scrollTop = messagesEl.scrollHeight;
       }
@@ -493,6 +553,7 @@
         return;
       }
       fetchMessages().then(function(list){
+        lastList = list || [];
         renderMessages(list);
         if(scrollDown) messagesEl.scrollTop = messagesEl.scrollHeight;
         // Panel đang mở => coi như đã xem tới tin mới nhất
@@ -527,6 +588,11 @@
       postMessage(name, text).then(function(){
         textEl.value = '';
         emojiBarEl.classList.remove('open');
+        atHintEl.classList.remove('show');
+        if(teoOn() && TEO_AT_RE.test(text)) {
+          lastList = lastList.concat([{ name: name, text: text, ts: Date.now() }]);
+          askTeo(name, text);
+        }
         refreshMessages(true);
       }).catch(function(err){
         noticeEl.textContent = '⚠️ Gửi thất bại: ' + (err && err.message ? err.message : 'không rõ');
@@ -552,7 +618,16 @@
 
     sendBtnEl.addEventListener('click', doSend);
 
+    teoBtnEl.addEventListener('click', pickTeo);
+    atHintEl.addEventListener('click', pickTeo);
+    textEl.addEventListener('keyup', syncAtHint);
+    textEl.addEventListener('click', syncAtHint);
     textEl.addEventListener('keydown', function(e){
+      if(e.key === 'Tab' && atHintEl.classList.contains('show')) {
+        e.preventDefault();
+        pickTeo();
+        return;
+      }
       if(e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         doSend();
