@@ -28686,6 +28686,12 @@
         "elo",
         "num",
         "gossip"
+      ],
+      "base": [
+        "nums",
+        "leaders",
+        "table",
+        "fix"
       ]
     }
   },
