@@ -617,7 +617,8 @@ function awMsg(lines, title, url){
 }
 
 // ---------- Front page (canvas) ----------
-var AW_W = 1400, AW_SC = 2, AW_Q = 0.88;
+// Output ≈1540 px wide: fits a screen at 100% in Slack's viewer (×2 = 2800 px overflowed when zoomed) and stays light.
+var AW_W = 1400, AW_SC = 1.1, AW_Q = 0.82;
 var AW_F = { head: '"Playfair Display", "Noto Serif", Georgia, "Times New Roman", serif', body: '"Noto Serif", Georgia, "Times New Roman", serif', sans: 'Oswald, "Arial Narrow", "Segoe UI", Arial, sans-serif' };
 var AW_K = { paper: '#f4efe4', ink: '#151412', red: '#c8102e', mute: '#6b6457', soft: '#d3c9b6', navy: '#10203f', navy2: '#1d3a6e', gold: '#e2b53a', up: '#178a46', down: '#c8102e', pale: '#ebe3d2' };
 var AW_FONT_URL = 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Noto+Serif:ital,wght@0,400;0,700;1,400&family=Oswald:wght@500;700&display=swap';
@@ -1206,7 +1207,8 @@ function awReview(post){
         escapeHtml(X.picked.length ? X.picked.map(function(k){ return awSecTxt(k, X.en); }).join(', ') : arL('(không có — tin tổng hợp)', '(none — summary lead)')) +
         (awCanImg() ? '' : '<br>⚠️ ' + arL('Không có quyền ghi GitHub (PAT, Cloud Sync) → post sẽ chỉ là Text, không có hình.', 'No GitHub write access (PAT, Cloud Sync) → the post will be text only, no image.')) + '</div>' +
       '<div class="aw-img"><img src="' + url + '" alt="PesNews Weekly"></div>' +
-      '<details class="aw-txt"><summary>' + arL('Nội dung tin Slack (text)', 'Slack message (text)') + '</summary><pre>' + escapeHtml(m.preview) + '</pre></details>';
+      '<details class="aw-txt"><summary>' + (awCanImg() ? arL('Tin dự phòng (text) — chỉ dùng khi không đăng được hình', 'Fallback message (text) — only used when the image cannot be posted')
+        : arL('Nội dung tin Slack (text)', 'Slack message (text)')) + '</summary><pre>' + escapeHtml(m.preview) + '</pre></details>';
     if(post){ var b = d.querySelector('[data-aw-send]'); if(b && !b.disabled) b.focus(); }
   }, function(err){
     console.error('PesNews Weekly: build failed', err);
@@ -1225,9 +1227,12 @@ function awSend(){
   if(!X || awBusy) return;
   if(!hook){ alert(arL('Chưa có Slack webhook (tab ⚙️ Setting).', 'No Slack webhook (⚙️ Setting tab).')); return; }
   var img = awCanImg(), today = arToday(), dup = awLog().filter(function(r){ return r.day === today; })[0];
-  var m0 = awMsg(X.lines, X.title, '');
+  var pv = function(L){ return awMsg(L, X.title, '').preview; };
+  // With an image the post = title lines + the image + web link (the full text is only the fallback).
+  var shown = img ? pv(X.lines.slice(0, 2)) + '\n🖼️ ' + arL('[Hình số báo — như bản xem trước]', '[Edition image — as in the preview]') + '\n' + pv([X.lines[X.lines.length - 1]])
+    : pv(X.lines);
   if(!confirm(arL('Post PesNews Weekly số ', 'Post PesNews Weekly No. ') + X.no + arL(' lên Slack ngay (tin mới trong kênh của webhook, tag @channel)?', ' to Slack now (new message in the webhook\'s channel, tags @channel)?') + '\n\n' +
-    m0.preview + '\n\n' + (img ? '🖼️ ' + arL('Hình lưu vào ', 'Image stored in ') + X.rec.path
+    shown + '\n\n' + (img ? '🖼️ ' + arL('Hình lưu vào ', 'Image stored in ') + X.rec.path + arL(' (nếu không tải được hình → tự post dạng Text)', ' (if the image is not reachable → posted as text)')
       : '⚠️ ' + arL('Không có quyền ghi GitHub (PAT) → post dạng Text, không có hình.', 'No GitHub write access (PAT) → text only, no image.')) +
     (dup ? '\n\n⚠️ ' + arL('Hôm nay đã có số ' + dup.no + '.', 'Edition ' + dup.no + ' was already posted today.') : '') + '\n\n' + arL('Sau đó: Slack → tin nhắn → ⋮ → Copy link → dán vào cột Slack của bảng Lịch sử post.', 'Then: Slack → the message → ⋮ → Copy link → paste it into the Slack column of the records.'))) return;
   var d = document.getElementById('awDlg'), info = d && d.querySelector('.aw-info'), url = '';
