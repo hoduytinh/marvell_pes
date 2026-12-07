@@ -25,6 +25,23 @@ function amSeasonIds(){
   });
 }
 
+// Entry time of a saved result (r.at / r.by, + sender r.sb / r.st of an approved submission; see pesResStamp).
+function amFmtTime(ms){
+  var d = new Date(+ms);
+  if(!+ms || isNaN(d.getTime())) return '';
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return p(d.getDate()) + '/' + p(d.getMonth() + 1) + (d.getFullYear() !== new Date().getFullYear() ? '/' + d.getFullYear() : '') +
+    ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function amWhenHtml(r){
+  if(!r || !r.at) return '';
+  var at = amFmtTime(r.at), by = r.by ? String(r.by) : '';
+  var tip = crL('Nhập lúc ', 'Entered at ') + at + (by ? crL(' bởi ', ' by ') + by : '') +
+    (r.sb ? '\n📨 ' + crL('Gửi bởi ', 'Submitted by ') + r.sb + (r.st ? crL(' lúc ', ' at ') + amFmtTime(r.st) : '') : '');
+  var who = r.sb ? '📨 ' + r.sb + (by ? ' → ' + by : '') : by;
+  return '<span class="am-when no-i18n" title="' + escapeHtml(tip) + '">🕒 ' + escapeHtml(at) + (who ? ' · ' + escapeHtml(who) : '') + '</span>';
+}
+
 function amSeasonHtml(sid){
   var s = state.seasons[sid], all;
   try { all = collectSeasonMatches(s).filter(function(m){ return m.rest == null; }); }
@@ -79,6 +96,7 @@ function amSeasonHtml(sid){
           '<input type="number"' + mn + ' inputmode="numeric" class="am-in am-ag" value="' + va + '"' + dis + '>' +
           '<span class="am-team am-a no-i18n">' + escapeHtml(a) + '</span>' +
           '<span class="am-acts">' + (x && x.acts ? x.acts : '') + '<button type="button" class="am-open" data-am-open title="' + openTitle + '">↗</button></span>' +
+          amWhenHtml(m.res && s.results[m.key]) +
           (x && x.line ? x.line : '') + '</div>';
       }).join('') + '</div>';
   }).join('');

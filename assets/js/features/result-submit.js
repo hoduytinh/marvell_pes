@@ -140,17 +140,27 @@ function rsAutoRun(){
     ms.forEach(function(m){
       if(m.res || !started[m.round]) return;
       var sub = rsPending(sid, m.key);
-      if(sub && (all || rsAutoSender(sub)) && amCommit(sid, m.key, sub.hg, sub.ag)) n++;
+      if(sub && (all || rsAutoSender(sub)) && amCommit(sid, m.key, sub.hg, sub.ag)){ rsMark(s, m.key, sub); n++; }
     });
   });
   if(n) toast(rsL('🤖 Tự động duyệt ' + n + ' kết quả', '🤖 Auto-approved ' + n + ' result(s)'));
   return n;
 }
 
+// Approved submission: sender + sent time kept on the result (shown in 📝 Enter results).
+function rsMark(s, key, sub){
+  var r = s && s.results && s.results[key];
+  if(!r || typeof r !== 'object') return;
+  r.sb = String(sub.by || '?');
+  if(+sub.ts) r.st = +sub.ts;
+  saveAll();
+}
+
 function rsApprove(sid, key){
   var sub = rsPending(sid, key);
   if(!sub || !rsCanReview(sid)) return;
   var ok = amCommit(sid, key, sub.hg, sub.ag);
+  if(ok) rsMark(state.seasons[sid], key, sub);
   toast(ok ? rsL('✅ Đã duyệt & lưu kết quả', '✅ Approved & saved') : rsL('⚠️ Không lưu được, bấm ↗ để nhập trong giải', '⚠️ Not saved, use ↗ to enter it in the season'));
   rsRefreshUi();
 }

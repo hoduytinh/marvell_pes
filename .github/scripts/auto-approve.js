@@ -136,7 +136,8 @@ function approve(st, subsAll, users){
       const sub = subs[fbKey(m.key) + '~' + (+((s.subRej || {})[m.key]) || 0)];
       if(!sub || sub.ff || !users.has(sub.by) || !scoreOk(sub.hg, m.key) || !scoreOk(sub.ag, m.key)) return;
       if(!s.results || typeof s.results !== 'object') s.results = {};
-      s.results[m.key] = { hg: sub.hg, ag: sub.ag };
+      s.results[m.key] = { hg: sub.hg, ag: sub.ag, at: Date.now(), by: '🤖 bot', sb: sub.by };
+      if(+sub.ts) s.results[m.key].st = +sub.ts;
       const t = s.teams || [];
       const txt = (s.name || sid) + ' · ' + m.round + ': ' + (t[m.home] || '#' + m.home) + ' ' + sub.hg + '-' + sub.ag + ' ' + (t[m.away] || '#' + m.away) + ' (by ' + sub.by + ')';
       if(s.mode === 'chess-swiss' && drawsNextRound(s, m.key)){

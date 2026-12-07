@@ -75,7 +75,43 @@
     }
     normalizeTeamLogos(st);
     st.schemaVersion = SCHEMA_VERSION;
+    pesResSnap(st);
     return st;
+  }
+
+  // Result entry time: saveAll() stamps s.results[key].at (ms) + .by (account) on the scores that changed on this
+  // device since the data was loaded. PES_RES_SNAP ('sid|key' → 'hg:ag') is rebuilt by migrateState and after a
+  // cloud merge, so results coming from elsewhere are never stamped here. Approved submissions add .sb / .st
+  // (sender / sent time, result-submit.js rsMark). Results entered before this existed have no time.
+  var PES_RES_SNAP = {};
+  function pesResVal(r){
+    return r && typeof r === 'object' && !r.bye && r.hg != null && r.ag != null && r.hg !== '' && r.ag !== '' ? r.hg + ':' + r.ag : '';
+  }
+  function pesResEach(st, fn){
+    Object.keys((st && st.seasons) || {}).forEach(function(sid){
+      var rs = st.seasons[sid] && st.seasons[sid].results;
+      if(rs && typeof rs === 'object') Object.keys(rs).forEach(function(k){ fn(sid + '|' + k, rs[k], pesResVal(rs[k])); });
+    });
+  }
+  function pesResSnap(st){
+    var m = {};
+    pesResEach(st, function(id, r, v){ if(v) m[id] = v; });
+    PES_RES_SNAP = m;
+  }
+  function pesResStamp(st){
+    var can = typeof hasAnyPerm === 'function' && hasAnyPerm(['score', 'edit']), who = '', now = Date.now(), m = {};
+    if(can) try { who = String((authSession() || {}).u || ''); } catch(_){}
+    pesResEach(st, function(id, r, v){
+      if(!v) return;
+      if(can && PES_RES_SNAP[id] !== v){
+        r.at = now;
+        if(who) r.by = who; else delete r.by;
+        delete r.sb;
+        delete r.st;
+      }
+      m[id] = v;
+    });
+    PES_RES_SNAP = m;
   }
 
   // Knock-out series are Bo3/Bo5: a series result without per-game scores gets one 1-0 game per
@@ -119,6 +155,7 @@
     var standingsMode='overall';
 
     function saveAll(){
+      try{ pesResStamp(state); }catch(e){ console.error('Result times:', e); }
       try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}catch(_){}
       if(typeof scheduleOverviewRefresh === 'function') scheduleOverviewRefresh();
       if(typeof arSyncBtn === 'function') arSyncBtn();

@@ -451,6 +451,7 @@
         this.lastSyncedHash = this.hash(remote.text);
         if(!cloudJsonEqual(merged, local)) {
           cloudApplyInPlace(stateRef, merged);
+          if(typeof pesResSnap === 'function') pesResSnap(stateRef); // results from other devices: not entered here
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stateRef)); } catch(_){}
           try { if(typeof refreshAll === 'function') refreshAll(); } catch(e) { console.warn('refresh after merge failed:', e); }
         }

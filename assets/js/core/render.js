@@ -79,6 +79,7 @@
           console.error('Error rendering after refresh:', renderError);
           // Restore backup state if render fails
           state = backupState;
+          pesResSnap(state);
           refreshAll();
           throw new Error('Rendering failed after data load: ' + renderError.message);
         }
