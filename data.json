@@ -28685,7 +28685,16 @@
         "next",
         "elo",
         "num",
-        "gossip"
+        "gossip",
+        "h2h",
+        "move",
+        "attack",
+        "wall",
+        "draw",
+        "narrow",
+        "busy",
+        "bottom",
+        "pred"
       ],
       "base": [
         "nums",
