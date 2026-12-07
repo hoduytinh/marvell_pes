@@ -616,7 +616,10 @@ function arTokHtml(){
         'Delete the message of this link (Slack → the message → ⋮ → Copy link); only messages posted by the token\'s app') + '>🗑️ ' + arL('Xoá', 'Delete') + '</button></div>';
 }
 
+// ⚙️ Setting tab (webhook, Slack token, AI keys, TeoRobot): super admin only (role 'admin').
+function arSetOk(){ return typeof isSuperAdmin === 'function' && isSuperAdmin(); }
 function arBodyHtml(){
+  if(arTab === 'set' && !arSetOk()) arTab = 'remind';
   var cfg = arCfg(), tab = typeof apBodyHtml === 'function' ? arTab : 'remind';
   // Tab bar = the Dashboard's sticky .view-tabs (stays under the header while scrolling).
   var head = typeof apTabsHtml === 'function' ? apTabsHtml()

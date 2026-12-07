@@ -655,7 +655,8 @@ function apSlackDel(x){
 // Tab bar of the 🤖 Auto page (the Dashboard's sticky .view-tabs) + back to the season view.
 function apTabsHtml(){
   var b = function(id, lbl){ return '<button type="button" class="view-tab ar-tab' + (arTab === id ? ' active' : '') + '" data-ar-tab="' + id + '">' + lbl + '</button>'; };
-  return '<div class="view-tabs sp-tabs ar-tabs">' + b('remind', '🔔 Remind') + b('post', '📮 Post Round') + b('news', '📰 PesNews') + b('weekly', '🗞️ Weekly') + b('set', '⚙️ Setting') +
+  return '<div class="view-tabs sp-tabs ar-tabs">' + b('remind', '🔔 Remind') + b('post', '📮 Post Round') + b('news', '📰 PesNews') + b('weekly', '🗞️ Weekly') +
+    (arSetOk() ? b('set', '⚙️ Setting') : '') +
     '<button type="button" class="view-tab sp-back" data-ar-back>← ' + arL('Về mùa giải', 'Back to season') + '</button></div>';
 }
 function apBtns(edit, attrs, what){
