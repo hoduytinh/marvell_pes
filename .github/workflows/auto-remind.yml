@@ -6,6 +6,8 @@ name: Auto (Slack)
 #                   the set time the Slack reminders (rounds without a thread link: counted, not posted).
 #   📰 PesNews    — seasons with auto news ON: random headlines into a round thread at random times in the window
 #                   (no round thread: counted, not posted).
+#   🗞️ Weekly     — PesNews Weekly ON: on the ticked days after the set time, once a day, the front page is drawn in headless
+#                   Chrome (preinstalled on ubuntu-latest), saved to PesNews_Weekly/ and posted to Slack.
 # Webhook: the one saved in the app (⚙️ Setting); if none, the SLACK_WEBHOOK repository secret.
 on:
   schedule:
@@ -24,16 +26,17 @@ concurrency:
 jobs:
   remind:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
             .github
             assets/js
+            logos
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Auto
         run: node .github/scripts/auto-remind.js
         env:

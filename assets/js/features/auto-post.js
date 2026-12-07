@@ -639,12 +639,23 @@ function apDelete(x){
   try { if(typeof refreshSeasonUI === 'function') refreshSeasonUI(); } catch(e){ console.error(e); }
   arRender();
 }
+// 🗑️ Deletes the round's Slack message (its thread link), then clears the link + "posted" mark.
+function apSlackDel(x){
+  arDelUi(x.thread, (x.s.name || x.sid) + ' · ' + x.round + '\n' + arL('Sau khi xoá: bỏ link thread và đánh dấu "đã post" của vòng (post lại được).',
+    'After deleting: the round\'s thread link and "posted" mark are cleared (it can be posted again).'), function(){
+    var p = x.post;
+    if(p && p.at && x.date === apVnDay(p.at)) arSetRound(x.s, x.round, 'date', '');
+    arSetRound(x.s, x.round, 'post', null);
+    arSetRound(x.s, x.round, 'thread', '');
+    try { if(typeof refreshSeasonUI === 'function') refreshSeasonUI(); } catch(e){ console.error(e); }
+  });
+}
 
 // ---------- UI ----------
 // Tab bar of the 🤖 Auto page (the Dashboard's sticky .view-tabs) + back to the season view.
 function apTabsHtml(){
   var b = function(id, lbl){ return '<button type="button" class="view-tab ar-tab' + (arTab === id ? ' active' : '') + '" data-ar-tab="' + id + '">' + lbl + '</button>'; };
-  return '<div class="view-tabs sp-tabs ar-tabs">' + b('remind', '🔔 Remind') + b('post', '📮 Post Round') + b('news', '📰 PesNews') + b('set', '⚙️ Setting') +
+  return '<div class="view-tabs sp-tabs ar-tabs">' + b('remind', '🔔 Remind') + b('post', '📮 Post Round') + b('news', '📰 PesNews') + b('weekly', '🗞️ Weekly') + b('set', '⚙️ Setting') +
     '<button type="button" class="view-tab sp-back" data-ar-back>← ' + arL('Về mùa giải', 'Back to season') + '</button></div>';
 }
 function apBtns(edit, attrs, what){
@@ -716,7 +727,9 @@ function apPostSeasonHtml(sid){
         '<td class="ar-act">' + (ed != null ? apBtns(true, ra, 'rd')
           : apBtns(false, ra, 'rd') +
             '<button type="button" class="ghost" data-ap-post' + ra + (x.posted ? ' disabled' : '') + arTip('Post vòng này lên Slack ngay', 'Post this round to Slack now') + '>📮</button>' +
-            '<button type="button" class="ghost" data-ap-del' + ra + (x.post ? '' : ' disabled') + arTip('Bỏ đánh dấu "đã post" (tin trên Slack phải xoá tay)', 'Remove the "posted" mark (delete the Slack message by hand)') + '>↩️</button>') + '</td></tr>';
+            '<button type="button" class="ghost" data-ap-del' + ra + (x.post ? '' : ' disabled') + arTip('Bỏ đánh dấu "đã post" (tin trên Slack giữ nguyên)', 'Remove the "posted" mark (the Slack message stays)') + '>↩️</button>' +
+            (x.ts ? '<button type="button" class="ghost" data-ap-sdel' + ra + arTip('Xoá tin của vòng trên Slack (cần Slack token ở tab ⚙️ Setting) + bỏ link thread & đánh dấu "đã post"',
+              'Delete the round\'s Slack message (needs the Slack token in the ⚙️ Setting tab) + clear the thread link & "posted" mark') + '>🗑️</button>' : '')) + '</td></tr>';
     }).join('') + '</tbody></table></div></details>';
 }
 
@@ -766,8 +779,9 @@ function apNewsBody(){
       : '<div class="muted">' + arL('Không có giải đang mở.', 'No open season.') + '</div>');
 }
 
-// Tab content (Post Round / PesNews), below the tab bar.
+// Tab content (Post Round / PesNews / Weekly), below the tab bar.
 function apBodyHtml(){
+  if(arTab === 'weekly') return typeof awBody === 'function' ? awBody() : '';
   return arTab === 'post' ? apPostBody() : apNewsBody();
 }
 
@@ -903,6 +917,7 @@ function apNewsToggle(sid){
 function apClick(e){
   var t = e.target, tb = t.closest('[data-ar-tab]');
   if(tb){ arTab = tb.getAttribute('data-ar-tab'); arRender(); window.scrollTo(0, 0); return true; }
+  if(arTab === 'weekly') return typeof awClick === 'function' && awClick(e);
   if(arTab !== 'post' && arTab !== 'news') return false;
   var sid = (t.closest('[data-ap-sid]') || { getAttribute: function(){ return ''; } }).getAttribute('data-ap-sid');
   var rdEl = t.closest('[data-ap-round]'), rd = rdEl ? rdEl.getAttribute('data-ap-round') : '';
@@ -941,10 +956,12 @@ function apClick(e){
   if(t.closest('[data-ap-img]')){ apImgShow(apFind(sid, rd)); return true; }
   if(t.closest('[data-ap-post]')){ var xp = apFind(sid, rd); if(xp && !xp.posted) apPostNow(xp); return true; }
   if(t.closest('[data-ap-del]')){ var xd = apFind(sid, rd); if(xd && xd.post) apDelete(xd); return true; }
+  if(t.closest('[data-ap-sdel]')){ var xs = apFind(sid, rd); if(xs && xs.ts) apSlackDel(xs); return true; }
   return false;
 }
 // Drafts while typing. true = handled.
 function apInput(e){
+  if(arTab === 'weekly' && typeof awInput === 'function' && awInput(e)) return true;
   var t = e.target, sid = t.getAttribute('data-ap-sid');
   var f = t.getAttribute('data-ap-f');
   if(f){ if(apSetEdit[sid]) apSetEdit[sid][f] = t.value; return true; }
@@ -966,4 +983,4 @@ function apInput(e){
   }
   return false;
 }
-function apReset(){ apEdit = {}; apSetEdit = {}; apNewsEdit = {}; apWinEdit = null; apLangEdit = null; }
+function apReset(){ apEdit = {}; apSetEdit = {}; apNewsEdit = {}; apWinEdit = null; apLangEdit = null; if(typeof awReset === 'function') awReset(); }

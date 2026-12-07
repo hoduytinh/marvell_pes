@@ -173,6 +173,20 @@ dialog::backdrop{background:rgba(2,6,23,.55);backdrop-filter:blur(3px);-webkit-b
 .ap-img-dlg img{display:block;max-width:100%;border:1px solid var(--border);border-radius:8px}
 .ap-img-url{font-size:12px;margin-top:6px;word-break:break-all}
 .ap-pick-dlg{width:min(720px,94vw)}
+.aw-dlg{width:min(1100px,96vw)}
+.aw-dlg .ap-img-acts a{text-decoration:none;padding:4px 10px;border:1px solid var(--border);border-radius:8px}
+.aw-img{max-height:68vh;overflow:auto;border:1px solid var(--border);border-radius:8px}
+.aw-img img{display:block;width:100%;max-width:none;border:0;border-radius:0}
+.aw-info{font-size:12px;margin-bottom:8px}
+.aw-wait{padding:30px;text-align:center}
+.aw-txt{margin-top:8px;font-size:12px}
+.aw-txt pre{white-space:pre-wrap;max-height:30vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px}
+.aw-set .aw-line{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.aw-set .aw-line>b{min-width:110px}
+.ar-grid.ar-setbox .aw-chk input[type=checkbox]:disabled{-webkit-appearance:checkbox;appearance:auto;opacity:.8;cursor:default}
+.aw-h{margin:16px 0 6px;font-size:15px}
+.aw-table td.aw-cell{white-space:normal;min-width:260px}
+.aw-table td.aw-link input{min-width:260px}
 .ap-pick-bar,.ap-pick-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ap-pick-foot{margin-top:10px}
 .ap-pick-foot .primary{margin-left:auto}

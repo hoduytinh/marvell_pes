@@ -98,6 +98,71 @@ function arThreadTs(url){
 // Channel ID of a Slack message link ('' if none).
 function arThreadCh(url){ var m = /\/archives\/([A-Z0-9]+)\/p\d/i.exec(String(url || '')); return m ? m[1].toUpperCase() : ''; }
 
+// ---------- Deleting a Slack message (🗑️) ----------
+// A webhook cannot delete → Web API chat.delete with a token of the SAME Slack app (bot xoxb-, chat:write).
+// The token stays ONLY in this browser (localStorage), never in the public data file.
+var AR_TOK_RE = /^xox[bp]-[A-Za-z0-9-]{10,}$/;
+var arTokEdit = null, arDelLink = '';
+function arTokKey(){ return 'pesSlackTok@' + PES_SYSTEM_ID; }
+function arTok(){ try { return localStorage.getItem(arTokKey()) || ''; } catch(e){ return ''; } }
+// Message link → {ch, ts} of THAT message (a reply link: its own ts, not the thread's).
+function arMsgRef(url){
+  url = String(url || '').trim();
+  if(!/^https:\/\/[\w.-]+\.slack\.com\/archives\//i.test(url)) return null;
+  var m = /\/archives\/([A-Z0-9]+)\/p(\d{10})(\d{6})/i.exec(url);
+  return m ? { ch: m[1].toUpperCase(), ts: m[2] + '.' + m[3] } : null;
+}
+// → Promise {ok, gone (already deleted), blind (reply not readable)}; rejects with a readable error.
+function arSlackDel(url){
+  var r = arMsgRef(url), tok = arTok();
+  if(!r) return Promise.reject(new Error(arL('Link tin Slack không hợp lệ.', 'Invalid Slack message link.')));
+  if(!tok) return Promise.reject(new Error(arL('Chưa có Slack token (tab ⚙️ Setting).', 'No Slack token (⚙️ Setting tab).')));
+  var api = 'https://slack.com/api/chat.delete', body = function(){ return new URLSearchParams({ token: tok, channel: r.ch, ts: r.ts }); };
+  return fetch(api, { method: 'POST', body: body() }).then(function(res){ return res.json(); }, function(){
+    return fetch(api, { method: 'POST', mode: 'no-cors', body: body() }).then(function(){ return { ok: true, blind: true }; });
+  }).then(function(j){
+    if(j && j.ok) return j;
+    var er = (j && j.error) || '?';
+    if(er === 'message_not_found') return { ok: true, gone: true };
+    var why = {
+      cant_delete_message: arL('Token này không được xoá tin này (tin không do app của token đăng).', 'This token may not delete this message (not posted by the token\'s app).'),
+      channel_not_found: arL('Không thấy kênh (thêm app vào kênh trước).', 'Channel not found (add the app to the channel first).'),
+      not_in_channel: arL('App chưa ở trong kênh.', 'The app is not in the channel.'),
+      missing_scope: arL('Token thiếu quyền chat:write.', 'The token lacks the chat:write scope.'),
+      invalid_auth: arL('Token sai.', 'Invalid token.'), not_authed: arL('Token sai.', 'Invalid token.'),
+      token_revoked: arL('Token đã bị thu hồi.', 'The token was revoked.'), account_inactive: arL('Token đã bị thu hồi.', 'The token was revoked.')
+    }[er];
+    throw new Error((why ? why + ' ' : '') + '(' + er + ')');
+  });
+}
+// Confirm → delete → toast; done(result) runs after a successful delete (e.g. to clear the saved link).
+function arDelUi(url, what, done){
+  if(!arMsgRef(url)){ alert(arL('Link tin Slack không hợp lệ (Slack → tin nhắn → ⋮ → Copy link).', 'Invalid Slack message link (Slack → the message → ⋮ → Copy link).')); return; }
+  if(!arTok()){ alert(arL('Chưa có Slack token → cài ở tab ⚙️ Setting.', 'No Slack token → set it in the ⚙️ Setting tab.')); return; }
+  if(!confirm('🗑️ ' + arL('XOÁ tin này trên Slack?', 'DELETE this Slack message?') + '\n\n' + (what ? what + '\n' : '') + url + '\n\n' +
+    arL('Không hoàn tác được. Nếu là tin đầu thread, các trả lời trong thread vẫn còn.', 'This cannot be undone. Deleting a thread\'s first message keeps its replies.'))) return;
+  arSlackDel(url).then(function(j){
+    toast(j.gone ? '🗑️ ' + arL('Tin đã bị xoá từ trước', 'The message was already deleted')
+      : j.blind ? '🗑️ ' + arL('Đã gửi lệnh xoá (không đọc được phản hồi) — kiểm tra lại trên Slack', 'Delete sent (reply not readable) — check Slack')
+      : '🗑️ ' + arL('Đã xoá tin trên Slack', 'Slack message deleted'));
+    if(done) done(j);
+    arRender();
+  }, function(e){ alert('⚠️ ' + arL('Xoá lỗi: ', 'Delete failed: ') + (e && e.message || e)); });
+}
+function arSaveTok(){
+  if(arTokEdit == null) return true;
+  var v = String(arTokEdit).trim(), old = arTok();
+  if(v && !AR_TOK_RE.test(v)){ alert(arL('Token phải có dạng xoxb-… (bot token của app Slack có webhook).', 'The token must look like xoxb-… (bot token of the Slack app owning the webhook).')); return false; }
+  if(v !== old){
+    if(!confirm(v ? arL('Lưu Slack token trên trình duyệt này (không đồng bộ lên cloud)?', 'Save the Slack token in this browser (not synced to the cloud)?')
+      : arL('Xoá Slack token khỏi trình duyệt này?', 'Remove the Slack token from this browser?'))) return false;
+    try { if(v) localStorage.setItem(arTokKey(), v); else localStorage.removeItem(arTokKey()); } catch(e){ alert(String(e)); return false; }
+    toast('💾 ' + arL('Đã lưu', 'Saved'));
+  }
+  arTokEdit = null;
+  return true;
+}
+
 // Vietnam time (UTC+7).
 function arVn(ts){ return new Date((ts == null ? Date.now() : +ts) + 7 * 3600000); }
 function arToday(){ return arVn().toISOString().slice(0, 10); }
@@ -530,7 +595,25 @@ function arSetTabHtml(cfg){
             '<button type="button" class="ghost" data-ar-hook-cancel' + arTip('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
           : '<span class="ar-lv ' + (hk ? 'ar-lv-normal">✅ ' + arL('Đã cài', 'Set') : 'ar-lv-urgent">⚠️ ' + arL('Chưa có', 'Missing')) + '</span>' +
             '<button type="button" class="ghost" data-ar-hook-edit' + arTip('Sửa webhook', 'Edit webhook') + '>✏️</button>') + '</div>' +
+      arTokHtml() +
     '</div>';
+}
+// Slack token (this browser only) + delete any message by its link.
+function arTokHtml(){
+  var tk = arTok(), ed = arTokEdit != null;
+  return '<div class="ar-wide ar-hookbox' + (ed ? ' ar-editing' : '') + '"' + arTip('Bot token (xoxb-…) của CHÍNH app Slack tạo webhook, quyền chat:write — dùng để xoá tin đã post. Chỉ lưu trên trình duyệt này.',
+      'Bot token (xoxb-…) of the SAME Slack app as the webhook, chat:write scope — used to delete posted messages. Kept in this browser only.') + '>' +
+      arL('Slack token (xoá tin)', 'Slack token (delete)') + ' <input type="password" autocomplete="off" spellcheck="false" class="ar-hook" data-ar-tok-in data-ar-key="f|tok"' +
+      (ed ? '' : ' disabled') + ' placeholder="' + (ed || !tk ? 'xoxb-…' : '') + '" value="' + escapeHtml(ed ? arTokEdit : tk) + '">' +
+      (ed
+        ? '<button type="button" class="primary" data-ar-tok-save' + arTip('Lưu token', 'Save token') + '>💾</button>' +
+          '<button type="button" class="ghost" data-ar-tok-cancel' + arTip('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
+        : '<span class="ar-lv ' + (tk ? 'ar-lv-normal">✅ ' + arL('Đã cài (máy này)', 'Set (this browser)') : 'ar-lv-off">' + arL('Chưa có', 'Missing')) + '</span>' +
+          '<button type="button" class="ghost" data-ar-tok-edit' + arTip('Sửa token', 'Edit token') + '>✏️</button>') + '</div>' +
+    '<div class="ar-wide ar-hookbox">🗑️ ' + arL('Xoá tin Slack theo link', 'Delete a Slack message by link') +
+      ' <input type="url" class="ar-hook" data-ar-del-in data-ar-key="f|del" placeholder="https://….slack.com/archives/C…/p…" value="' + escapeHtml(arDelLink) + '">' +
+      '<button type="button" class="ghost" data-ar-del-go' + (tk ? '' : ' disabled') + arTip('Xoá tin có link này (Slack → tin nhắn → ⋮ → Copy link); chỉ tin do app của token đăng',
+        'Delete the message of this link (Slack → the message → ⋮ → Copy link); only messages posted by the token\'s app') + '>🗑️ ' + arL('Xoá', 'Delete') + '</button></div>';
 }
 
 function arBodyHtml(){
@@ -648,6 +731,19 @@ function arClick(e){
     return;
   }
   var hb = t.closest('[data-ar-hook-edit],[data-ar-hook-cancel],[data-ar-hook-save]');
+  var tb2 = t.closest('[data-ar-tok-edit],[data-ar-tok-cancel],[data-ar-tok-save]');
+  if(tb2){
+    if(tb2.hasAttribute('data-ar-tok-edit')) arTokEdit = arTok();
+    else if(tb2.hasAttribute('data-ar-tok-cancel')) arTokEdit = null;
+    else if(!arSaveTok()) return;
+    arRender();
+    if(arTokEdit != null){ var ti = arDlg && arDlg.querySelector('[data-ar-tok-in]'); if(ti) try { ti.focus(); } catch(e3){} }
+    return;
+  }
+  if(t.closest('[data-ar-del-go]')){
+    arDelUi(String(arDelLink).trim(), '', function(){ arDelLink = ''; });
+    return;
+  }
   if(hb){
     if(hb.hasAttribute('data-ar-hook-edit')) arHookEdit = arDec(arCfg().hook);
     else if(hb.hasAttribute('data-ar-hook-cancel')) arHookEdit = null;
@@ -742,6 +838,8 @@ function arInput(e){
   if(!t || !t.getAttribute) return;
   if(typeof apInput === 'function' && apInput(e)) return;
   if(t.hasAttribute('data-ar-hook-in')){ if(arHookEdit != null) arHookEdit = t.value; return; }
+  if(t.hasAttribute('data-ar-tok-in')){ if(arTokEdit != null) arTokEdit = t.value; return; }
+  if(t.hasAttribute('data-ar-del-in')){ arDelLink = t.value; return; }
   var sf = t.getAttribute('data-ar-f');
   if(sf){ if(arSetEdit) arSetEdit[sf] = t.value; return; }
   var f = t.hasAttribute('data-ar-rdate') ? 'date' : t.hasAttribute('data-ar-rthread') ? 'thread' : t.hasAttribute('data-ar-rmax') ? 'max' : '';
@@ -834,6 +932,8 @@ function openAutoRemind(){
   arEdit = {};
   arOpen = {};
   arHookEdit = null;
+  arTokEdit = null;
+  arDelLink = '';
   arSetEdit = null;
   if(typeof apReset === 'function') apReset();
   document.querySelectorAll('dialog[open]').forEach(function(d){ try { d.close(); } catch(e){} });

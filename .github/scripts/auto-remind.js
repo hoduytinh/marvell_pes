@@ -1,4 +1,4 @@
-// 🤖 Auto bot (run by .github/workflows/auto-remind.yml twice an hour, Node 20, no dependencies).
+// 🤖 Auto bot (run by .github/workflows/auto-remind.yml twice an hour, Node 22, no dependencies).
 // Runs the app's own code (assets/js/features/auto-remind.js, auto-post.js + helpers, loaded in a Node vm with
 // DOM stubs) so the bot and the 🤖 Auto dialog always agree. Per system, every run:
 //   1. 📮 Post Round (seasons with auto post ON): the rounds planned for today (apDue, up to `per`) are posted after the season's time
@@ -13,8 +13,11 @@
 //         Firebase rule the lock is state.autoRemind.last in the data file.
 //   3. 📰 PesNews (seasons with auto news ON): each post time due now (apNewsDue) → n random headlines into the thread
 //      of a random round in progress; no such thread → not posted but counted. Progress in state.autoRemind.newsLog.
+//   4. 🗞️ PesNews Weekly (state.autoRemind.weekly ON): on the ticked days after the set time, once a day (awDue) →
+//      the front page is drawn by the app's own code in headless Chrome (CHROME_PATH or google-chrome), the JPEG is
+//      committed to PesNews_Weekly/ and posted to Slack (image block; text if the image fails). Record in autoRemind.wkLog.
 // Webhook: the one saved in the app; if none, the SLACK_WEBHOOK secret (lets you keep it out of the public data file).
-// Env: GITHUB_TOKEN (contents: write), GITHUB_REPOSITORY (owner/repo), BRANCH (default main), DRY_RUN=1, SLACK_WEBHOOK.
+// Env: GITHUB_TOKEN (contents: write), GITHUB_REPOSITORY (owner/repo), BRANCH (default main), DRY_RUN=1, SLACK_WEBHOOK, CHROME_PATH.
 'use strict';
 
 const REPO = process.env.GITHUB_REPOSITORY;
@@ -25,7 +28,7 @@ const SLACK = String(process.env.SLACK_WEBHOOK || '').trim();
 const API = 'https://api.github.com/repos/' + REPO;
 const HOOK_RE = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_\/-]+$/;
 const APP_FILES = ['core/util.js', 'features/team-matches.js', 'features/career.js', 'features/admin-fixtures.js',
-  'features/result-submit.js', 'features/season-meta.js', 'features/auto-remind.js', 'features/auto-post.js',
+  'features/result-submit.js', 'features/season-meta.js', 'features/auto-remind.js', 'features/auto-post.js', 'features/auto-weekly.js',
   'features/news-bank.js', 'features/news-gossip.js']
   .concat(['bank-1', 'bank-2', 'bank-3', 'bank-4', 'bank-5', 'bank-6', 'bank-7', 'gossip-1', 'gossip-2'].map(f => 'features/news-en/' + f + '.js'))
   .concat(['features/season-news.js', 'modes/cup.js', 'modes/double-elim.js', 'modes/swiss.js', 'modes/chess-swiss.js',
@@ -267,6 +270,115 @@ async function autoNews(ctx, st, out, o){
   if(changed) addOps(st, out, [{ p: ['autoRemind', 'newsLog'], v: nlog }]);
 }
 
+// 🗞️ Draws the Weekly edition in headless Chrome (canvas + web fonts need a real browser): a local server serves the
+// repo (app files, logos) + a page loading the app; the page runs awBotRun(state, sys, now) → {rec, lines, title, b64, w, h}.
+async function weeklyRender(sys, st, now){
+  const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
+  const root = path.resolve(__dirname, '..', '..');
+  const MIME = { '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+    '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+  const page = '<!doctype html><meta charset="utf-8"><body><script>localStorage.setItem("pesLang","vi");' +
+    'var __st=setTimeout,__si=setInterval;setTimeout=function(){return 0};setInterval=function(){return 0};</script>' +
+    APP_FILES.map(f => '<script src="/assets/js/' + f + '"></script>').join('') +
+    '<script>setTimeout=__st;setInterval=__si;\n' + BOT_SHIMS + '\n' +
+    'function fetchAsDataUrl(u){return fetch(u).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.blob()}).then(function(b){' +
+    'return new Promise(function(res,rej){var f=new FileReader();f.onload=function(){res(f.result)};f.onerror=rej;f.readAsDataURL(b)})})}</script>';
+  const stJson = JSON.stringify(st);
+  const srv = http.createServer((req, res) => {
+    const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if(u === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(page); }
+    if(u === '/__state.json') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(stJson); }
+    const f = path.resolve(root, '.' + u);
+    if(!f.startsWith(root + path.sep) || !/^\/(assets|logos|photos)\//.test(u)) { res.writeHead(404); return res.end(); }
+    fs.readFile(f, (err, b) => {
+      if(err) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream' });
+      res.end(b);
+    });
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port, ud = fs.mkdtempSync(path.join(os.tmpdir(), 'pes-chrome-'));
+  const bin = process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(p => fs.existsSync(p));
+  if(!bin) { srv.close(); throw new Error('Chrome not found (CHROME_PATH)'); }
+  const ch = cp.spawn(bin, ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
+    '--remote-debugging-port=0', '--user-data-dir=' + ud, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let ws;
+  try {
+    const wsUrl = await new Promise((res, rej) => {
+      let buf = '';
+      const t = setTimeout(() => rej(new Error('Chrome did not start')), 30000);
+      ch.stderr.on('data', d => { buf += d; const m = buf.match(/DevTools listening on (ws:\/\/\S+)/); if(m){ clearTimeout(t); res(m[1]); } });
+      ch.on('exit', c => { clearTimeout(t); rej(new Error('Chrome exited ' + c)); });
+    });
+    ws = new WebSocket(wsUrl);
+    await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('CDP connect failed')); });
+    let id = 0;
+    const wait = {};
+    ws.onmessage = ev => { const m = JSON.parse(ev.data); if(m.id && wait[m.id]){ wait[m.id](m); delete wait[m.id]; } };
+    const send = (method, params, sessionId) => new Promise((res, rej) => {
+      const i = ++id;
+      wait[i] = m => m.error ? rej(new Error(method + ': ' + m.error.message)) : res(m.result);
+      ws.send(JSON.stringify(Object.assign({ id: i, method: method, params: params || {} }, sessionId ? { sessionId: sessionId } : {})));
+    });
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await send('Target.attachToTarget', { targetId: targetId, flatten: true });
+    const ev = (expr, ms) => Promise.race([
+      send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }, sessionId),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+    ]).then(r => { if(r.exceptionDetails) throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text); return r.result.value; });
+    await send('Page.navigate', { url: 'http://127.0.0.1:' + port + '/' }, sessionId);
+    for(let i = 0; ; i++){
+      const ok = await ev('typeof awBotRun === "function" && document.readyState === "complete"', 5000).catch(() => false);
+      if(ok) break;
+      if(i > 60) throw new Error('app did not load');
+      await new Promise(r => setTimeout(r, 500));
+    }
+    return await ev('fetch("/__state.json").then(function(r){ return r.json(); }).then(function(st){ return awBotRun(st, ' +
+      JSON.stringify(sys) + ', ' + now + '); })', 120000);
+  } finally {
+    try { ws && ws.close(); } catch(e){}
+    ch.kill('SIGKILL');
+    srv.close();
+    try { fs.rmSync(ud, { recursive: true, force: true }); } catch(e){}
+  }
+}
+
+// 4. 🗞️ PesNews Weekly due now → image committed + Slack post + record.
+async function autoWeekly(ctx, sys, st, out, o){
+  const due = ctx.awDue();
+  if(!due.ok){ o.log('🗞️ weekly: ' + due.why); return; }
+  const W = await weeklyRender(sys, st, Date.now()), rec = W.rec;
+  o.log('🗞️ weekly No.' + rec.no + ': ' + W.w + 'x' + W.h + ', ' + Math.round(W.b64.length * 0.75 / 1024) + ' KB · ' + rec.title);
+  if(o.dry){ o.log('(dry) 🗞️\n' + W.lines.join('\n')); return; }
+  const hook = ctx.arDec(ctx.arCfg().hook);
+  if(!hook) throw new Error('no Slack webhook');
+  let url = '';
+  const r = await gh('/contents/' + rec.path.split('/').map(encodeURIComponent).join('/'), 'application/vnd.github+json', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: '🗞️ PesNews Weekly No.' + rec.no + ' [' + sys + ']', content: W.b64, branch: BRANCH })
+  });
+  if(r.ok){
+    url = 'https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + rec.path;
+    let ok = false;
+    for(let i = 0; i < 8 && !ok; i++){
+      if(i) await new Promise(res => setTimeout(res, 5000));
+      ok = await fetch(url + '?t=' + Date.now(), { method: 'HEAD' }).then(x => x.ok, () => false);
+    }
+    if(!ok){ o.log('⚠️ weekly image not reachable → text'); url = ''; }
+  } else o.log('⚠️ weekly image commit failed: HTTP ' + r.status + ' → text');
+  const m = ctx.awMsg(W.lines, W.title, url);
+  await slackPost(hook, m.text, null, m.blocks).catch(e => {
+    if(!url) throw e;
+    o.log('⚠️ weekly image post failed (' + e.message + ') → text');
+    url = '';
+    const t = ctx.awMsg(W.lines, W.title, '');
+    return slackPost(hook, t.text, null, t.blocks);
+  });
+  addOps(st, out, [{ p: ['autoRemind', 'wkLog', rec.id], v: Object.assign({}, rec, { at: Date.now(), img: url }) }]);
+  out.weekly = rec.no;
+  o.log('🗞️ posted weekly No.' + rec.no + (url ? ' (image)' : ' (text)'));
+}
+
 // One system: `ctx` = the app's global scope, `st` = its parsed data file.
 // o = { dry, hook (fallback webhook), log } → { forfeits, sent, jobs, posts, news, failed[], ops (data file changes) }
 async function runSystem(ctx, sys, st, o){
@@ -284,6 +396,7 @@ async function runSystem(ctx, sys, st, o){
   await step('post', () => autoPosts(ctx, st, out, o));
   await step('remind', () => remind(ctx, sys, st, out, o));
   await step('news', () => autoNews(ctx, st, out, o));
+  await step('weekly', () => autoWeekly(ctx, sys, st, out, o));
   return out;
 }
 
@@ -303,7 +416,7 @@ async function main(){
       if(!f) continue;
       const out = await runSystem(ctx, sys, JSON.parse(f.text), { dry: DRY, hook: sys === 'pes' ? SLACK : '', log: log });
       if(out.failed.length) failed = true;
-      const msg = '🤖 Auto ' + ctx.arToday() + (out.posts ? ' · 📮 ' + out.posts : '') + (out.news ? ' · 📰 ' + out.news : '') + ' [' + sys + ']';
+      const msg = '🤖 Auto ' + ctx.arToday() + (out.posts ? ' · 📮 ' + out.posts : '') + (out.news ? ' · 📰 ' + out.news : '') + (out.weekly ? ' · 🗞️ ' + out.weekly : '') + ' [' + sys + ']';
       if(out.ops.length && !DRY) for(let attempt = 1; attempt <= 3; attempt++){
         const f2 = await getFile(path), st = JSON.parse(f2.text);
         applyOps(st, out.ops);
