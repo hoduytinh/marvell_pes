@@ -28664,6 +28664,29 @@
           ]
         }
       }
+    },
+    "weekly": {
+      "days": [
+        1
+      ],
+      "time": "09:00",
+      "lang": "vi",
+      "k": 6,
+      "top": 4,
+      "sids": [],
+      "secs": [
+        "upset",
+        "match",
+        "rout",
+        "star",
+        "flop",
+        "form",
+        "odds",
+        "next",
+        "elo",
+        "num",
+        "gossip"
+      ]
     }
   },
   "slackIds": {
