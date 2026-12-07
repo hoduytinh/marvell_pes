@@ -22559,11 +22559,11 @@
             "at": 1796618842037,
             "t": "white"
           },
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796626915216149",
           "post": {
             "at": 1796626915394,
             "by": "admin"
-          },
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796626915216149"
+          }
         },
         "V1": {
           "img": {
@@ -26198,7 +26198,7 @@
       }
     }
   },
-  "current": "scsml9z1",
+  "current": "spnjv01o",
   "teamMasterList": [
     "Chính",
     "Duy Jj",
