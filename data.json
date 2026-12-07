@@ -28777,6 +28777,12 @@
         "g": 91,
         "path": "PesNews_Weekly/2026-12-07_1542_N1.jpg"
       }
+    },
+    "ai": {
+      "wk": "ai",
+      "news": "ai",
+      "model": "gemini-3.5-flash-lite",
+      "tone": ""
     }
   },
   "slackIds": {
