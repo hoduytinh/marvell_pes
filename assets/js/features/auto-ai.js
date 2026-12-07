@@ -1,6 +1,6 @@
 // 🤖 AI writer (Google Gemini) for 🗞️ PesNews Weekly and 📰 PesNews (⚙️ Setting tab, state.autoRemind.ai).
 // The local code still picks the stories and their facts; the AI rewrites them freely (tabloid style, facts kept) and
-// writes the Weekly columns "Nhận định" / "Góc hài hước" (briefs in the Weekly settings) from the real data.
+// writes the Weekly columns "Nhận định" / "Góc hài hước" (briefs in the Weekly settings; free writing, not fact-checked).
 // Every AI text is checked: names and numbers must come from the facts, the subject must stay, length and language
 // must fit — else that story keeps its local text. No key / API error / nothing valid → everything stays 📝 Local.
 // Key: web = this browser only (localStorage, never in the data file); bot = GEMINI_API_KEY secret
@@ -208,40 +208,78 @@ function aiWkCtx(X){
     }),
     results: X.M.slice(0, 40).map(function(x){ return x.se.name + ': ' + x.hn + ' ' + x.hg + '-' + x.ag + ' ' + x.an + ' (Elo ' + x.hn + ' ' + sg(x.dh) + ', ' + x.an + ' ' + sg(x.da) + ')'; }) };
 }
+// Column a (object with title / body, or plain text) → {ok, title, body} | {why}. Free writing: no fact checks;
+// only cleaned and, past the layout cap, cut at a sentence end.
+function aiColText(a, max, defTitle){
+  var pick = function(o, ks){ for(var i = 0; i < ks.length; i++){ var v = o[ks[i]]; if(v != null && v !== '') return v; } return ''; };
+  if(typeof a === 'string' || Array.isArray(a)) a = { body: a };
+  if(!a || typeof a !== 'object') return { why: arL('thiếu', 'missing') };
+  var title = aiClean(pick(a, ['title', 'headline', 'tieu_de', 'tieuDe'])).replace(/\*/g, '');
+  if(title.length < 4) title = defTitle;
+  if(title.length > 110) title = title.slice(0, 107).replace(/\s+\S*$/, '') + '…';
+  var b = pick(a, ['body', 'content', 'text', 'paragraphs', 'noi_dung', 'noiDung']);
+  var paras = String(Array.isArray(b) ? b.join('\n') : b).split(/\n+/);
+  var len = 0, full = false, out = [];
+  paras.forEach(function(p){
+    if(/^\s*#/.test(p)) return; // markdown heading: the column has its own title
+    var keep = [];
+    aiClean(p).split(/(?<=[.!?…]["'”’»)]?)\s+/).forEach(function(s){
+      if(!s || full) return;
+      if((s.match(/\*/g) || []).length % 2) s = s.replace(/\*/g, '');
+      if(len + s.length + 1 > max){
+        full = true;
+        if(!len) keep.push(s.slice(0, max - 1).replace(/\s+\S*$/, '') + '…');
+        return;
+      }
+      keep.push(s); len += s.length + 1;
+    });
+    if(keep.length) out.push(keep.join(' '));
+  });
+  var body = out.join('\n');
+  if(body.length < 15) return { why: arL('AI không viết nội dung', 'no text from the AI') };
+  return { ok: true, title: title, body: body };
+}
 // 🗞️ Weekly AI columns (default parts 'over' / 'fun', briefs from the Weekly settings) → Promise {cols, n, of, bad[], why}. Never rejects.
-var AI_COL_MAX = { over: 1100, fun: 650 };
+// len = length asked when the brief gives none; max = layout cap (longer text is cut at a sentence end).
+var AI_COL_LEN = { over: 1000, fun: 500 }, AI_COL_MAX = { over: 1600, fun: 900 };
 function aiCols(X, ctx, recent){
   var B = X.cfg.base, ks = ['over', 'fun'].filter(function(k){ return B.indexOf(k) >= 0; }), c = aiCfg(), en = X.en;
   if(!ks.length) return Promise.resolve({ cols: {}, n: 0, of: 0, bad: [] });
   if(!aiReady()) return Promise.resolve({ cols: {}, n: 0, of: ks.length, bad: [], why: arL('chưa có Gemini API key', 'no Gemini API key') });
   var brief = { over: X.cfg.pOver || AW_P_OVER, fun: X.cfg.pFun || AW_P_FUN };
   var label = { over: 'Overview / analysis of all competitions', fun: 'Fun corner (humour, entertainment)' };
-  var names = aiNames(), facts = JSON.stringify(ctx) + ' ' + brief.over + ' ' + brief.fun;
-  var sys = 'You are a columnist of "PesNews Weekly", the weekly tabloid of an office eFootball (PES) club. Every "team" is a club member (a person) playing the others in seasons (league, cup, ...). Write the requested column(s) of this edition from the data in "context", following each column\'s "brief" from the editor.\n' +
-    'Strict rules:\n' +
+  var sys = 'You are a columnist of "PesNews Weekly", the weekly tabloid of an office eFootball (PES) club. Every "team" is a club member (a person) playing the others in seasons (league, cup, ...). Write the requested column(s) of this edition, following each column\'s "brief" from the editor; "context" holds this edition\'s data ("highlights" are its stories).\n' +
+    'Rules:\n' +
     '- Write in ' + (en ? 'English' : 'Vietnamese (natural, with full diacritics)') + '.\n' +
-    '- Use ONLY facts found in "context" ("highlights" are this edition\'s stories). Never invent scores, numbers, names, dates, quotes, injuries, transfers or events.\n' +
-    '- Every name and every number you write must appear in "context", written exactly the same way (copy digits as given, e.g. 1512 not 1.512).\n' +
-    '- Write like a columnist, not a report: opinions, images, jokes, drama; do not list statistics.\n' +
-    '- Each column: "title" = a catchy headline, plain text, max 90 characters, no asterisks; "body" = at most "max" characters, paragraphs separated by a single \\n; wrap a few key names or numbers in *single asterisks* (bold). No other markdown, no emoji, no hashtags, no links, no @mentions.\n' +
+    '- These are opinion / humour columns: comments, predictions, jokes, nicknames and playful exaggeration are welcome. Only real results, scores and standings you quote should match "context".\n' +
+    '- Length: follow the brief; if it gives none, about "length" characters for the body.\n' +
+    '- Each column: "title" = a catchy headline, plain text, max 90 characters; "body" = plain text, paragraphs separated by a single \\n; you may wrap a few key names in *single asterisks* (bold). No other markdown (no headings, no lists), no emoji, no links, no @mentions.\n' +
+    '- Friendly banter only: never insult anyone.\n' +
     (recent && recent.length ? '- Do not reuse the patterns of the previous titles.\n' : '') +
     'Return JSON only: {' + ks.map(function(k){ return '"' + k + '":{"title":"...","body":"..."}'; }).join(',') + '}\n\n' +
-    'Style guide from the editor (follow it for voice, tone and wording; if it conflicts with the strict rules above, the strict rules win):\n' + aiTone(c);
+    'Style guide from the editor (voice, tone and wording):\n' + aiTone(c);
   var user = JSON.stringify({ context: ctx, previousTitles: recent || [],
-    columns: ks.map(function(k){ return { k: k, column: label[k], brief: brief[k], max: AI_COL_MAX[k] }; }) });
+    columns: ks.map(function(k){ return { k: k, column: label[k], brief: brief[k], length: AI_COL_LEN[k] }; }) });
   var nm = function(k){ return k === 'over' ? arL('Nhận định', 'Overview') : arL('Góc hài hước', 'Fun corner'); };
-  return aiGen(sys, user, c.model).then(function(t){
+  var parse = function(t){
     var j = aiJson(t);
     if(!j || typeof j !== 'object') throw new Error(arL('AI trả sai định dạng', 'bad AI format'));
+    var L = Array.isArray(j) ? j : Array.isArray(j.columns) ? j.columns : null, O = j.columns && !L ? j.columns : j;
     var cols = {}, bad = [];
-    ks.forEach(function(k){
-      var a = j[k] || (Array.isArray(j.columns) ? j.columns.filter(function(x){ return x && x.k === k; })[0] : null);
-      var r = aiCheck({ title: '-', body: '', max: AI_COL_MAX[k], need: [], para: true }, a, facts, names, en);
+    ks.forEach(function(k, i){
+      var a = L ? (L.filter(function(x){ return x && x.k === k; })[0] || (L.length === ks.length ? L[i] : null))
+        : O[k] || (ks.length === 1 && (O.body || O.content || O.text) ? O : null);
+      var r = aiColText(a, AI_COL_MAX[k], k === 'over' ? (en ? 'The week at a glance' : 'Toàn cảnh tuần qua') : (en ? 'Off the pitch' : 'Chuyện bên lề'));
       if(r.ok) cols[k] = { title: r.title, body: r.body };
-      else bad.push(nm(k) + ' – ' + r.why);
+      else bad.push(nm(k) + arL(' (ẩn) – ', ' (hidden) – ') + r.why);
     });
+    if(!Object.keys(cols).length) throw new Error(bad.join('; '));
     return { cols: cols, n: Object.keys(cols).length, of: ks.length, bad: bad };
-  }).catch(function(e){ return { cols: {}, n: 0, of: ks.length, bad: [ks.map(nm).join(', ') + ' – ' + String(e && e.message || e)] }; });
+  };
+  var call = function(){ return aiGen(sys, user, c.model).then(parse); };
+  // One retry when the reply is unusable (error / bad format / empty).
+  return call().catch(function(){ return call(); })
+    .catch(function(e){ return { cols: {}, n: 0, of: ks.length, bad: [ks.map(nm).join(', ') + arL(' (ẩn) – ', ' (hidden) – ') + String(e && e.message || e)] }; });
 }
 // 🗞️ Weekly: rewrites the lead + side stories of X (awData) and writes the AI columns → X.ai, X.cols; X.title / lines / rec follow.
 function aiWeekly(X){
@@ -254,6 +292,7 @@ function aiWeekly(X){
     var o = r[0], cl = r[1], a = o.ai;
     list.forEach(function(s, i){ var x = o.res[i]; if(x){ s.title = x.title; s.body = x.body; } });
     X.cols = cl.cols;
+    X.colBad = cl.why ? [cl.why] : cl.bad;
     if(cl.of && !cl.why){
       var n = (a.by === 'ai' ? a.n : 0) + cl.n, bad = (a.by === 'ai' ? a.bad : [arL('Bài', 'Stories') + ' – ' + a.why]).concat(cl.bad);
       a = n ? { by: 'ai', model: aiModelOf(aiCfg().model), n: n, of: list.length + cl.of, bad: bad } : { by: 'local', why: bad.join('; ') };
@@ -290,8 +329,8 @@ function aiSetHtml(){
     ? '<button type="button" class="primary" data-ai-save' + arTip('Lưu', 'Save') + '>💾</button><button type="button" class="ghost" data-ai-cancel' + arTip('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
     : '<button type="button" class="ghost" data-ai-edit' + arTip('Sửa', 'Edit') + '>✏️</button>';
   return '<h3 class="aw-h">🤖 ' + arL('AI viết bài (Google Gemini)', 'AI writer (Google Gemini)') + '</h3>' +
-    '<div class="ar-help">' + escapeHtml(arL('Code Local vẫn chọn mục và số liệu; AI viết lại lời văn và viết 2 mục Nhận định / Góc hài hước của Weekly (prompt ở tab 🗞️ Weekly). Bài nào AI ghi sai tên / số → giữ bản Local của bài đó (mục AI thì ẩn); không có key hoặc AI lỗi → 📝 Local hết. Remind và Post Round luôn Local. Key chỉ lưu trên trình duyệt này (post tay); bot GitHub dùng secret GEMINI_API_KEY.',
-      'Local code still picks the sections and facts; the AI rewrites the wording and writes the Weekly Overview / Fun corner parts (prompts in the 🗞️ Weekly tab). A story with a wrong name / number keeps its local text (an AI part is hidden); no key or an AI error → all 📝 Local. Remind and Post Round are always Local. The key is kept in this browser only (manual posts); the GitHub bot uses the GEMINI_API_KEY secret.')) + '</div>' +
+    '<div class="ar-help">' + escapeHtml(arL('Code Local vẫn chọn mục và số liệu; AI viết lại lời văn và viết tự do 2 mục Nhận định / Góc hài hước của Weekly (prompt ở tab 🗞️ Weekly). Bài nào AI ghi sai tên / số → giữ bản Local của bài đó; không có key hoặc AI lỗi → 📝 Local hết (2 mục AI ẩn). Remind và Post Round luôn Local. Key chỉ lưu trên trình duyệt này (post tay); bot GitHub dùng secret GEMINI_API_KEY.',
+      'Local code still picks the sections and facts; the AI rewrites the wording and freely writes the Weekly Overview / Fun corner parts (prompts in the 🗞️ Weekly tab). A story with a wrong name / number keeps its local text; no key or an AI error → all 📝 Local (AI parts hidden). Remind and Post Round are always Local. The key is kept in this browser only (manual posts); the GitHub bot uses the GEMINI_API_KEY secret.')) + '</div>' +
     '<div class="ar-grid"><div class="ar-wide ar-hookbox' + (ked ? ' ar-editing' : '') + '"' + arTip('Lấy key miễn phí ở aistudio.google.com → Get API key. Chỉ lưu trên trình duyệt này.', 'Free key at aistudio.google.com → Get API key. Kept in this browser only.') + '>' +
       'Gemini API key <input type="password" autocomplete="off" spellcheck="false" class="ar-hook" data-ai-key-in data-ar-key="ai|key"' + (ked ? '' : ' disabled') +
       ' placeholder="' + (ked || !k ? 'AIza… / AQ.…' : '') + '" value="' + escapeHtml(ked ? aiKeyEdit : k) + '">' +

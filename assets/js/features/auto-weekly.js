@@ -1281,6 +1281,9 @@ function awReview(post){
       '<div class="muted aw-info">' + X.w + '×' + X.h + ' px · ' + kb + ' KB · ' + arL('Mục: ', 'Sections: ') +
         escapeHtml(X.picked.length ? X.picked.map(function(k){ return awSecTxt(k, X.en); }).join(', ') : arL('(không có — tin tổng hợp)', '(none — summary lead)')) +
         (X.ai && typeof aiLabel === 'function' ? '<br>' + escapeHtml(aiLabel(X.ai)) : '') +
+        (X.cfg.base.some(function(k){ return k === 'over' || k === 'fun'; }) && typeof aiCfg === 'function' && aiCfg().wk !== 'ai'
+          ? '<br>⚠️ ' + arL('Nhận định / Góc hài hước chỉ có khi ⚙️ Setting → 🗞️ Weekly = 🤖 AI.', 'Overview / Fun corner need ⚙️ Setting → 🗞️ Weekly = 🤖 AI.') : '') +
+        (X.colBad && X.colBad.length ? '<br>⚠️ ' + escapeHtml(arL('Mục AI bị ẩn: ', 'AI part hidden: ') + X.colBad.join('; ')) : '') +
         (awCanImg() ? '' : '<br>⚠️ ' + arL('Không có quyền ghi GitHub (PAT, Cloud Sync) → post sẽ chỉ là Text, không có hình.', 'No GitHub write access (PAT, Cloud Sync) → the post will be text only, no image.')) + '</div>' +
       '<div class="aw-img"><img src="' + url + '" alt="PesNews Weekly"></div>' +
       '<details class="aw-txt"><summary>' + (awCanImg() ? arL('Tin dự phòng (text) — chỉ dùng khi không đăng được hình', 'Fallback message (text) — only used when the image cannot be posted')
