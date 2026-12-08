@@ -1,7 +1,8 @@
 // 🤖 AI writer (Google Gemini) for 🗞️ PesNews Weekly and 📰 PesNews (⚙️ Setting tab, state.autoRemind.ai).
-// The local code still picks the stories and their facts; the AI rewrites them freely (tabloid style, facts kept) and
+// The local code still picks the stories and their facts; the AI rewrites the Weekly stories (tabloid style, facts kept) and
 // writes the Weekly columns "Nhận định" / "Góc hài hước" (briefs in the Weekly settings; free writing, not fact-checked).
-// Every AI text is checked: names and numbers must come from the facts, the subject must stay, length and language
+// 📰 PesNews items are rewritten freely from the prompt of the 📰 PesNews tab (not fact-checked either, see aiNews).
+// Every Weekly story is checked: names and numbers must come from the facts, the subject must stay, length and language
 // must fit — else that story keeps its local text. No key / API error / nothing valid → everything stays 📝 Local.
 // Key: web = this browser only (localStorage, never in the data file); bot = GEMINI_API_KEY secret
 // (Node: global AI_KEY; headless Chrome page: AI_PROXY = local route that adds the key).
@@ -306,15 +307,50 @@ function aiWeekly(X){
   });
 }
 
+// 📰 PesNews prompt of the editor (state.autoRemind.news.prompt, 📰 PesNews tab; empty = AI_NEWS_P). AI_NEWS_MAX = cap per item.
+var AI_NEWS_P_MAX = 2000, AI_NEWS_MAX = 600;
+var AI_NEWS_P = 'Viết lại mỗi tin thành 1-2 câu tin vắn / tin đồn kiểu báo lá cải: tươi mới, hài hước, cà khịa nhẹ; được bình luận, dự đoán, đặt biệt danh, phóng đại cho vui. Thân thiện, không xúc phạm.';
+function aiNewsPrompt(){
+  var c = ((typeof state !== 'undefined' && state && state.autoRemind) || {}).news || {};
+  return String(c.prompt || '').slice(0, AI_NEWS_P_MAX);
+}
 // 📰 PesNews: items of apNewsItems (text = Slack mrkdwn) → Promise {items (same tag / h), ai}. Never rejects.
+// Free writing from the prompt (like the Weekly columns): no name / number checks; an item the AI skips keeps its local text.
 function aiNews(s, items, en){
   if(aiCfg().news !== 'ai' || !items.length) return Promise.resolve({ items: items, ai: { by: 'local' } });
-  var un = function(t){ return String(t).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); };
+  if(!aiReady()) return Promise.resolve({ items: items, ai: { by: 'local', why: arL('chưa có Gemini API key', 'no Gemini API key') } });
+  var c = aiCfg(), un = function(t){ return String(t).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); };
   var tags = typeof SN_TAGS !== 'undefined' ? SN_TAGS : {};
-  var list = items.map(function(it, i){ return { k: 'n' + i, section: tags[it.tag] || it.tag || '', title: '', body: un(it.text) }; });
-  return aiRewrite('news', list, { season: String(s && s.name || '') }, en, []).then(function(o){
-    return { items: items.map(function(it, i){ var r = o.res[i]; return r ? Object.assign({}, it, { text: arSlackEsc(r.body) }) : it; }), ai: o.ai };
-  });
+  var list = items.map(function(it, i){ return { k: 'n' + i, section: tags[it.tag] || it.tag || '', text: un(it.text) }; });
+  var sys = 'You write "PesNews", short news / gossip items posted in the Slack thread of an office eFootball (PES) club. Every "team" is a club member (a person) playing the others in seasons (league, cup, ...). Each input item is a dry draft made by a template ("section" = its kind of news): rewrite every item following the editor\'s "brief".\n' +
+    'Rules:\n' +
+    '- Write in ' + (en ? 'English' : 'Vietnamese (natural, with full diacritics)') + '.\n' +
+    '- Free writing: comments, predictions, jokes, nicknames, rumours and playful exaggeration are welcome; keep each item about the same people as its draft. Only real results and scores you quote should match the draft.\n' +
+    '- Length: follow the brief; if it gives none, 1-2 sentences per item (max ' + AI_NEWS_MAX + ' characters).\n' +
+    '- Each item: "body" = one paragraph of plain text; you may wrap 1-3 key names in *single asterisks* (bold). No other markdown, no emoji, no hashtags, no links, no @mentions.\n' +
+    '- Friendly banter only: never insult anyone.\n' +
+    '- Vary the angle, the opening and the wording between items.\n' +
+    'Return JSON only: {"items":[{"k":"<same k>","body":"..."}]}, one per input item, same order.\n\n' +
+    'Style guide from the editor (voice, tone and wording):\n' + aiTone(c);
+  var user = JSON.stringify({ season: String(s && s.name || ''), brief: aiNewsPrompt() || AI_NEWS_P, items: list });
+  var parse = function(t){
+    var j = aiJson(t), arr = j && (Array.isArray(j) ? j : j.items || j.news || j.stories);
+    if(!Array.isArray(arr)) throw new Error(arL('AI trả sai định dạng', 'bad AI format'));
+    var bad = [], n = 0;
+    var out = items.map(function(it, i){
+      var a = arr.filter(function(x){ return x && String(x.k) === list[i].k; })[0] || (arr.length === items.length ? arr[i] : null);
+      var r = aiColText(a, AI_NEWS_MAX, '');
+      if(!r.ok){ bad.push((list[i].section || list[i].k) + ' – ' + r.why); return it; }
+      n++;
+      return Object.assign({}, it, { text: arSlackEsc(r.body.replace(/\n+/g, ' ')) });
+    });
+    if(!n) throw new Error(bad.join('; '));
+    return { items: out, ai: { by: 'ai', model: aiModelOf(c.model), n: n, of: items.length, bad: bad } };
+  };
+  var call = function(){ return aiGen(sys, user, c.model).then(parse); };
+  // One retry when the reply is unusable (error / bad format / empty).
+  return call().catch(function(){ return call(); })
+    .catch(function(e){ return { items: items, ai: { by: 'local', why: String(e && e.message || e) } }; });
 }
 
 // ---------- ⚙️ Setting tab ----------
@@ -329,8 +365,8 @@ function aiSetHtml(){
     ? '<button type="button" class="primary" data-ai-save' + arTip('Lưu', 'Save') + '>💾</button><button type="button" class="ghost" data-ai-cancel' + arTip('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
     : '<button type="button" class="ghost" data-ai-edit' + arTip('Sửa', 'Edit') + '>✏️</button>';
   return '<h3 class="aw-h">🤖 ' + arL('AI viết bài (Google Gemini)', 'AI writer (Google Gemini)') + '</h3>' +
-    '<div class="ar-help">' + escapeHtml(arL('Code Local vẫn chọn mục và số liệu; AI viết lại lời văn và viết tự do 2 mục Nhận định / Góc hài hước của Weekly (prompt ở tab 🗞️ Weekly). Bài nào AI ghi sai tên / số → giữ bản Local của bài đó; không có key hoặc AI lỗi → 📝 Local hết (2 mục AI ẩn). Remind và Post Round luôn Local. Key chỉ lưu trên trình duyệt này (post tay); bot GitHub dùng secret GEMINI_API_KEY.',
-      'Local code still picks the sections and facts; the AI rewrites the wording and freely writes the Weekly Overview / Fun corner parts (prompts in the 🗞️ Weekly tab). A story with a wrong name / number keeps its local text; no key or an AI error → all 📝 Local (AI parts hidden). Remind and Post Round are always Local. The key is kept in this browser only (manual posts); the GitHub bot uses the GEMINI_API_KEY secret.')) + '</div>' +
+    '<div class="ar-help">' + escapeHtml(arL('Code Local vẫn chọn mục và số liệu; AI viết lại lời văn và viết tự do 2 mục Nhận định / Góc hài hước của Weekly (prompt ở tab 🗞️ Weekly). Bài Weekly nào AI ghi sai tên / số → giữ bản Local của bài đó. Tin 📰 PesNews được AI viết lại tự do theo prompt ở tab 📰 PesNews (không kiểm tra số liệu). Không có key hoặc AI lỗi → 📝 Local hết (2 mục AI ẩn). Remind và Post Round luôn Local. Key chỉ lưu trên trình duyệt này (post tay); bot GitHub dùng secret GEMINI_API_KEY.',
+      'Local code still picks the sections and facts; the AI rewrites the wording and freely writes the Weekly Overview / Fun corner parts (prompts in the 🗞️ Weekly tab). A Weekly story with a wrong name / number keeps its local text. 📰 PesNews items are rewritten freely from the prompt in the 📰 PesNews tab (no fact checks). No key or an AI error → all 📝 Local (AI parts hidden). Remind and Post Round are always Local. The key is kept in this browser only (manual posts); the GitHub bot uses the GEMINI_API_KEY secret.')) + '</div>' +
     '<div class="ar-grid"><div class="ar-wide ar-hookbox' + (ked ? ' ar-editing' : '') + '"' + arTip('Lấy key miễn phí ở aistudio.google.com → Get API key. Chỉ lưu trên trình duyệt này.', 'Free key at aistudio.google.com → Get API key. Kept in this browser only.') + '>' +
       'Gemini API key <input type="password" autocomplete="off" spellcheck="false" class="ar-hook" data-ai-key-in data-ar-key="ai|key"' + (ked ? '' : ' disabled') +
       ' placeholder="' + (ked || !k ? 'AIza… / AQ.…' : '') + '" value="' + escapeHtml(ked ? aiKeyEdit : k) + '">' +

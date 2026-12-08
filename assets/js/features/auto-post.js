@@ -17,7 +17,8 @@
 // - 📮 by hand: posted from this browser with the webhook. ↩️ only removes the "posted" mark (delete the message in Slack).
 // 📰 PesNews — random PesNews headlines (season-news.js) of a season posted into the Slack thread of a random
 //   round in progress of that season that has a thread link:
-// - state.autoRemind.news = {from, to} 'HH:MM' window (default 08:00-17:00); per season season.autoNews = {on, n news per post, k posts/day}.
+// - state.autoRemind.news = {from, to} 'HH:MM' window (default 08:00-17:00), lang, prompt (AI brief, auto-ai.js aiNews);
+//   per season season.autoNews = {on, n news per post, k posts/day}.
 // - The k post times of a day are random (fixed per day: apNewsSlots) inside the window.
 // - Bot only: state.autoRemind.newsLog = {day, s: {sid: {p: posts done today, h: [hashes of today's news]}}};
 //   all posts done → nothing more that day. No round in progress with a thread link → nothing is posted but the
@@ -776,10 +777,22 @@ function apNewsBody(){
       '<label>' + arL('Khung giờ post (giờ VN) từ', 'Post window (Vietnam) from') + ' <input type="time" data-apw-f="from" data-ar-key="nw|from"' + wdis + ' value="' + escapeHtml(wv.from) + '"></label>' +
       '<label>' + arL('đến', 'to') + ' <input type="time" data-apw-f="to" data-ar-key="nw|to"' + wdis + ' value="' + escapeHtml(wv.to) + '"></label>' +
       '<label>' + arL('Ngôn ngữ tin PesNews', 'PesNews language') + ' ' + apLangSel('data-apw-f="lang" data-ar-key="nw|lang"', w ? w.lang : apLang('news'), wdis) + '</label>' +
-      '<span class="ar-setact">' + apBtns(!!w, '', 'win') + '</span></div>' +
+      '<span class="ar-setact">' + apBtns(!!w, '', 'win') + '</span>' + apNewsPromptHtml(w, wdis) + '</div>' +
     (rows ? '<div class="ar-scroll"><table class="ar-table"><thead><tr><th>' + arL('Giải', 'Season') + '</th><th>Auto</th><th>' + arL('Tin/lượt', 'News/post') + '</th><th>' +
       arL('Lượt/ngày', 'Posts/day') + '</th><th>' + arL('Thread đang đá', 'Live threads') + '</th><th>' + arL('Hôm nay ', 'Today ') + apDm(today) + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
       : '<div class="muted">' + arL('Không có giải đang mở.', 'No open season.') + '</div>');
+}
+
+// 🤖 Prompt of the AI PesNews writer (auto-ai.js aiNews; empty = the default shown as placeholder).
+function apNewsPromptHtml(w, dis){
+  if(typeof aiNewsPrompt !== 'function') return '';
+  var t = String(w ? w.prompt || '' : aiNewsPrompt());
+  return '<label class="ar-wide ai-tone"' + arTip('Yêu cầu cho AI khi viết lại tin PesNews (nội dung, góc nhìn, độ dài, giọng văn…). Viết tự do, không kiểm tra số liệu. Trống = mặc định (chữ mờ).',
+      'Instructions for the AI when rewriting PesNews items (content, angle, length, tone…). Free writing, no fact checks. Empty = the default (greyed).') + '>' +
+    '<span>' + arL('🤖 Prompt AI', '🤖 AI prompt') + '<br><small>' + t.length + '/' + AI_NEWS_P_MAX + '</small></span>' +
+    '<textarea rows="' + (dis ? Math.min(5, Math.max(2, t.split('\n').length)) : 5) + '" maxlength="' + AI_NEWS_P_MAX + '" data-apw-f="prompt" data-ar-key="nw|prompt"' + dis +
+    ' placeholder="' + escapeHtml(arL('(mặc định) ', '(default) ') + AI_NEWS_P) + '">' + escapeHtml(t) + '</textarea></label>' +
+    (aiCfg().news === 'ai' ? '' : '<div class="ar-wide muted"><small>ℹ️ ' + arL('Prompt chỉ dùng khi 📰 PesNews = 🤖 AI (tab ⚙️ Setting).', 'The prompt is used only when 📰 PesNews = 🤖 AI (⚙️ Setting tab).') + '</small></div>');
 }
 
 // Tab content (Post Round / PesNews / Weekly), below the tab bar.
@@ -849,13 +862,17 @@ function apSaveWin(){
   var d = apWinEdit;
   if(!d) return true;
   var w = apNewsWin(), f = String(d.from || '').trim(), t = String(d.to || '').trim(), lg = d.lang === 'en' ? 'en' : 'vi', lg0 = apLang('news');
+  var hasP = typeof aiNewsPrompt === 'function', p0 = hasP ? aiNewsPrompt() : '', p = hasP ? awTidy(d.prompt) : p0;
   if(!/^\d\d:\d\d$/.test(f) || !/^\d\d:\d\d$/.test(t) || f >= t){ alert(arL('Khung giờ không hợp lệ (từ < đến).', 'Invalid window (from < to).')); return false; }
-  if(f === w.from && t === w.to && lg === lg0){ apWinEdit = null; return true; }
+  if(hasP && p.length > AI_NEWS_P_MAX){ alert(arL('Prompt tối đa ' + AI_NEWS_P_MAX + ' ký tự.', 'Prompt: ' + AI_NEWS_P_MAX + ' characters max.')); return false; }
+  if(f === w.from && t === w.to && lg === lg0 && p === p0){ apWinEdit = null; return true; }
+  var short = function(x){ x = String(x || '').replace(/\s+/g, ' '); return x ? (x.length > 80 ? x.slice(0, 80) + '… (' + x.length + ')' : x) : arL('(mặc định)', '(default)'); };
   if(!confirm(arL('Lưu cài đặt PesNews?', 'Save the PesNews settings?') + '\n\n' +
     (f !== w.from || t !== w.to ? '• ' + arL('Khung giờ', 'Window') + ': ' + w.from + '-' + w.to + '  →  ' + f + '-' + t + '\n' : '') +
-    (lg !== lg0 ? '• ' + arL('Ngôn ngữ', 'Language') + ': ' + apLangTxt(lg0) + '  →  ' + apLangTxt(lg) + '\n' : ''))) return false;
+    (lg !== lg0 ? '• ' + arL('Ngôn ngữ', 'Language') + ': ' + apLangTxt(lg0) + '  →  ' + apLangTxt(lg) + '\n' : '') +
+    (p !== p0 ? '• ' + arL('Prompt AI', 'AI prompt') + ': ' + short(p0) + '  →  ' + short(p) + '\n' : ''))) return false;
   var c = state.autoRemind || (state.autoRemind = {});
-  c.news = Object.assign({}, c.news, { from: f, to: t, lang: lg });
+  c.news = Object.assign({}, c.news, { from: f, to: t, lang: lg, prompt: p });
   saveAll();
   apWinEdit = null;
   toast('💾 ' + arL('Đã lưu', 'Saved'));
@@ -1006,7 +1023,7 @@ function apClick(e){
       else if(act === 'cancel') delete apNewsEdit[sid];
       else if(!apSaveNews(sid)) return true;
     } else if(what === 'win'){
-      if(act === 'edit'){ var w = apNewsWin(); apWinEdit = { from: w.from, to: w.to, lang: apLang('news') }; }
+      if(act === 'edit'){ var w = apNewsWin(); apWinEdit = { from: w.from, to: w.to, lang: apLang('news'), prompt: typeof aiNewsPrompt === 'function' ? aiNewsPrompt() : '' }; }
       else if(act === 'cancel') apWinEdit = null;
       else if(!apSaveWin()) return true;
     } else if(what === 'plang'){
@@ -1036,7 +1053,12 @@ function apInput(e){
   f = t.getAttribute('data-apn-f');
   if(f){ if(apNewsEdit[sid]) apNewsEdit[sid][f] = t.value; return true; }
   f = t.getAttribute('data-apw-f');
-  if(f){ if(apWinEdit) apWinEdit[f] = t.value; return true; }
+  if(f){
+    if(apWinEdit) apWinEdit[f] = t.value;
+    var cn = t.tagName === 'TEXTAREA' && t.parentNode && t.parentNode.querySelector('small');
+    if(cn) cn.textContent = t.value.length + '/' + AI_NEWS_P_MAX;
+    return true;
+  }
   if(t.hasAttribute('data-apl-f')){ if(apLangEdit) apLangEdit = t.value; return true; }
   if(t.hasAttribute('data-ap-theme')){
     var pc = state.autoRemind || (state.autoRemind = {});
