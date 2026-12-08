@@ -21135,7 +21135,8 @@
           "date": "2026-12-01",
           "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796094740779439",
           "sent": {
-            "normal": "2026-12-01|2026-12-05"
+            "normal": "2026-12-01|2026-12-05",
+            "high": "2026-12-01|2026-12-08"
           },
           "img": {
             "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-seri-a_s4fvc53z/07_v7.png?v=mxcsee0a",
@@ -28657,7 +28658,7 @@
     },
     "md": 10,
     "on": true,
-    "last": "2026-12-05",
+    "last": "2026-12-08",
     "post": {
       "lang": "en",
       "theme": "white"
