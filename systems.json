@@ -49,7 +49,8 @@
       "perms": [
         "score",
         "approve",
-        "export"
+        "export",
+        "remind"
       ]
     },
     {
