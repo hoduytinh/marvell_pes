@@ -26391,7 +26391,7 @@
       }
     }
   },
-  "current": "s87qc63r",
+  "current": "s4fvc53z",
   "teamMasterList": [
     "Chính",
     "Duy Jj",
@@ -28836,6 +28836,13 @@
     "newsLog": {
       "day": "2026-12-09",
       "s": {
+        "s87qc63r": {
+          "p": 1,
+          "h": [
+            "w3f40u",
+            "1vlqo98"
+          ]
+        },
         "s4fvc53z": {
           "p": 1,
           "h": [
@@ -28848,13 +28855,6 @@
           "h": [
             "1gemg91",
             "1ex7xme"
-          ]
-        },
-        "s87qc63r": {
-          "p": 1,
-          "h": [
-            "w3f40u",
-            "1vlqo98"
           ]
         }
       }
