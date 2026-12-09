@@ -31,7 +31,7 @@ const AI_KEY = String(process.env.GEMINI_API_KEY || '').trim();
 const API = 'https://api.github.com/repos/' + REPO;
 const HOOK_RE = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_\/-]+$/;
 const APP_FILES = ['core/util.js', 'features/team-matches.js', 'features/career.js', 'features/admin-fixtures.js',
-  'features/result-submit.js', 'features/season-meta.js', 'features/auto-remind.js', 'features/auto-post.js', 'features/auto-weekly.js', 'features/auto-ai.js',
+  'features/result-submit.js', 'features/season-meta.js', 'features/pes-ranking.js', 'features/auto-remind.js', 'features/auto-post.js', 'features/auto-weekly.js', 'features/auto-ai.js',
   'features/news-bank.js', 'features/news-gossip.js']
   .concat(['bank-1', 'bank-2', 'bank-3', 'bank-4', 'bank-5', 'bank-6', 'bank-7', 'gossip-1', 'gossip-2'].map(f => 'features/news-en/' + f + '.js'))
   .concat(['features/season-news.js', 'modes/cup.js', 'modes/double-elim.js', 'modes/swiss.js', 'modes/chess-swiss.js',

@@ -3,7 +3,7 @@
 // which holds the Gemini key and the fixed rules) and posts the answer to the chat as "🤖 TeoRobot".
 // Settings (admin, 🤖 Auto → ⚙️ Setting): state.autoRemind.teo = {on, url, persona}. Daily limits live in the Worker.
 var TEO_BOT_NAME = '🤖 TeoRobot';
-var TEO_PERSONA_MAX = 2000, TEO_Q_MAX = 600, TEO_CTX_MAX = 150000, TEO_ANS_MAX = 1000, TEO_HIST = 8; // answer ≤ Firebase chat rule (text 1-1000)
+var TEO_PERSONA_MAX = 2000, TEO_Q_MAX = 600, TEO_CTX_MAX = AI_CTX_MAX, TEO_ANS_MAX = 1000, TEO_HIST = 8; // answer ≤ Firebase chat rule (text 1-1000)
 var TEO_URL_RE = /^(https:\/\/[A-Za-z0-9.-]+|http:\/\/(localhost|127\.0\.0\.1))(:\d{2,5})?(\/[A-Za-z0-9._~\/-]*)?$/;
 var teoEdit = null, teoTestMsg = '', teoTesting = false;
 
@@ -13,95 +13,8 @@ function teoCfg(){
 }
 function teoBotOn(){ var c = teoCfg(); return c.on && !!c.url; }
 
-// ---------- Club data → plain text for the AI ----------
-function teoNum(v){ return Math.round(v); }
-function teoSeasonIds(){
-  var ss = state.seasons || {}, seen = {}, ids = [];
-  ((state.seasonOrder && state.seasonOrder.length) ? state.seasonOrder : Object.keys(ss)).concat(Object.keys(ss)).forEach(function(id){
-    if(ss[id] && !seen[id] && ss[id].mode !== 'legend' && ss[id].mode !== 'ranking'){ seen[id] = 1; ids.push(id); }
-  });
-  return ids; // header order = newest first
-}
-function teoRow(r, i, s){
-  return (i + 1) + '. ' + awNm(s, r.idx) + ': ' + r.Pts + 'pts P' + r.P + ' W' + r.W + ' D' + r.D + ' L' + r.L + ' GF' + r.GF + ' GA' + r.GA;
-}
-// One season → {core: header + table, res: results / upcoming fixtures}.
-function teoSeason(s){
-  var mode = s.mode || 'league', fin = null, L = [], R = [];
-  try { fin = careerSeasonFinishes(s); } catch(e){ fin = null; }
-  var all = [];
-  try { all = collectSeasonMatches(s).filter(function(m){ return m.rest == null; }); } catch(e){}
-  var played = all.filter(function(m){ return m.res; }), dbl = typeof seasonIsDoubles === 'function' && seasonIsDoubles(s);
-  var info = [mode];
-  if(typeof seasonKind === 'function' && seasonKind(s) === 'playoff') info.push('playoff (not official)');
-  if(dbl) info.push('doubles');
-  if(s.statsOff) info.push('not counted in all-time stats');
-  var med = '';
-  if(fin){
-    var by = { gold: [], silver: [], bronze: [] };
-    Object.keys(fin).forEach(function(i){ if(fin[i].medal && by[fin[i].medal]) by[fin[i].medal].push(awNm(s, +i)); });
-    med = 'FINISHED' + (by.gold.length ? ' · champion: ' + by.gold.join(', ') : '') + (by.silver.length ? ' · runner-up: ' + by.silver.join(', ') : '') +
-      (by.bronze.length ? ' · 3rd: ' + by.bronze.join(', ') : '');
-  } else med = 'ONGOING';
-  L.push('=== SEASON "' + (s.name || '?') + '" (' + info.join(', ') + ') · ' + med + ' · played ' + played.length + '/' + all.length + ' matches');
-  if(dbl && typeof seasonPair === 'function') L.push('Pairs: ' + (s.teams || []).map(function(t, i){
-    var p = seasonPair(s, i); return awNm(s, i) + (p && p.length ? ' = ' + p.join(' + ') : '');
-  }).join('; '));
-  else L.push('Players: ' + (s.teams || []).map(function(_, i){ return awNm(s, i); }).filter(function(n){ return !/^bye$/i.test(n); }).join(', '));
-  var tb = awTable(s), gr = awGroups(s);
-  if(tb) L.push('Table (win 3, draw 1):\n' + tb.map(function(r, i){ return teoRow(r, i, s); }).join('\n'));
-  if(gr) gr.forEach(function(g){ L.push('Group ' + g.g + ':\n' + g.rows.map(function(r, i){ return teoRow(r, i, s); }).join('\n')); });
-  if(played.length){
-    R.push('Results (stage: home score away' + (played.some(function(m){ return m.ko; }) ? '; knock-out = series score in games won' : '') + '; -1 = not played/forfeit):');
-    played.forEach(function(m){
-      var at = fin ? 0 : awAt(s, m);
-      R.push(m.stage + ': ' + awNm(s, m.home) + ' ' + m.res.hg + '-' + m.res.ag + ' ' + awNm(s, m.away) + (at ? ' [' + new Date(at + 7 * 3600e3).toISOString().slice(0, 10) + ']' : ''));
-    });
-  }
-  if(!fin){
-    var up = all.filter(function(m){ return !m.res; });
-    if(up.length){
-      R.push('Not played yet:');
-      up.slice(0, 80).forEach(function(m){
-        var d = ((s.remind || {})[m.round] || {}).date;
-        R.push(m.stage + ': ' + awNm(s, m.home) + ' vs ' + awNm(s, m.away) + (d ? ' [match day ' + d + ']' : ''));
-      });
-    }
-  }
-  return { core: L.join('\n'), res: R.join('\n') };
-}
-// Plain text (newest season first), at most TEO_CTX_MAX characters: results of the oldest seasons go first when too long.
-function teoBotCtx(){
-  var head = [], now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-  head.push('Today (Vietnam): ' + now + ' · website: ' + (typeof AP_WEB === 'string' ? AP_WEB : ''));
-  head.push('Club members: ' + (state.teamMasterList || []).join(', '));
-  try {
-    var cd = careerData(state), tro = cd.trophies;
-    head.push('ALL-TIME ELO (singles; rank. name: Elo, peak, P W-D-L, goals GF-GA, trophy points, gold/silver/bronze medals):\n' +
-      careerEloTable(cd, false).map(function(t, i){
-        var tr = tro[t.name.toLowerCase()], mc = medalCount(tr ? tr.list : []);
-        return (i + 1) + '. ' + t.name + ': ' + teoNum(t.elo) + ', peak ' + teoNum(t.peak) + ', P' + t.P + ' ' + t.W + '-' + t.D + '-' + t.L +
-          ', ' + t.GF + '-' + t.GA + ', ' + (tr ? tr.pts : 0) + 'pts, ' + mc.gold + '/' + mc.silver + '/' + mc.bronze;
-      }).join('\n'));
-  } catch(e){}
-  try {
-    var d = prData(state);
-    if(d.latest) head.push('PES RANKING ' + d.latest + ' (points from finished official seasons; total = this year + half of last year):\n' +
-      pesRankTable(d.latest).map(function(r, i){ return (i + 1) + '. ' + r.name + ': ' + r.total; }).join('\n'));
-  } catch(e){}
-  var blocks = teoSeasonIds().map(function(id){
-    try { return teoSeason(state.seasons[id]); } catch(e){ return { core: '=== SEASON "' + (state.seasons[id].name || id) + '"', res: '' }; }
-  });
-  var text = head.join('\n\n'), size = text.length;
-  blocks.forEach(function(b){ size += b.core.length + 2; });
-  var keep = blocks.map(function(b){
-    if(!b.res || size + b.res.length + 1 > TEO_CTX_MAX) return b.res ? '(results left out: too long)' : '';
-    size += b.res.length + 1;
-    return b.res;
-  });
-  blocks.forEach(function(b, i){ text += '\n\n' + b.core + (keep[i] ? '\n' + keep[i] : ''); });
-  return text.slice(0, TEO_CTX_MAX);
-}
+// ---------- Club data → plain text for the AI (shared builder aiClubCtx in auto-ai.js, same as PesNews / Weekly) ----------
+function teoBotCtx(){ return aiClubCtx(TEO_CTX_MAX); }
 
 // ---------- Ask ----------
 function teoClean(t){

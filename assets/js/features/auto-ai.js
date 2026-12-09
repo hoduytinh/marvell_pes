@@ -127,9 +127,9 @@ function aiCheck(st, a, facts, names, en){
 }
 
 // Rewrites list = [{k, section, title, body}] → Promise {res: [{title, body} | null], ai}. Never rejects.
-// kind 'wk' | 'news'; ctx = extra facts (object); recent = previous titles.
-function aiRewrite(kind, list, ctx, en, recent){
-  var c = aiCfg(), names = aiNames(), facts = JSON.stringify(ctx || {});
+// kind 'wk' | 'news'; ctx = extra facts (object); recent = previous titles; club = aiClubCtx text (names / numbers in it are valid too).
+function aiRewrite(kind, list, ctx, en, recent, club){
+  var c = aiCfg(), names = aiNames(), facts = JSON.stringify(ctx || {}) + ' ' + (club || '');
   var local = function(why){ return { res: list.map(function(){ return null; }), ai: { by: 'local', why: why } }; };
   if(!aiReady()) return Promise.resolve(local(arL('chưa có Gemini API key', 'no Gemini API key')));
   var L = list.map(function(s){
@@ -143,18 +143,18 @@ function aiRewrite(kind, list, ctx, en, recent){
     'Strict rules:\n' +
     '- Write in ' + (en ? 'English' : 'Vietnamese (natural, with full diacritics)') + '.\n' +
     (kind === 'wk'
-      ? '- Keep each story\'s subject (its main names) and keep every fact true, but do NOT keep the draft\'s sentences: rebuild the headline and the body freely, with vivid verbs, images and playful exaggeration of the drama (never of the numbers). Use any fact from "context" (standings position, points, record, goals, Elo, streaks, next match) to enrich it.\n' +
+      ? '- Keep each story\'s subject (its main names) and keep every fact true, but do NOT keep the draft\'s sentences: rebuild the headline and the body freely, with vivid verbs, images and playful exaggeration of the drama (never of the numbers). Use any fact from "context" or CLUB DATA (standings position, points, record, goals, Elo, streaks, head-to-head, titles, next match) to enrich it.\n' +
         '- Do not list statistics like a report ("1 match, record 1W 0D 0L, ..."): tell what happened and why it matters, weaving 1-3 numbers in naturally.\n'
       : '- Keep each story\'s core: the same subject and the same facts as its "body". You may add details ONLY from "context".\n') +
     '- Never invent scores, numbers, names, dates, quotes, injuries, transfers or events.\n' +
-    '- Every name and every number you write must appear in that story or in "context", written exactly the same way (copy digits as given, e.g. 1512 not 1.512).\n' +
+    '- Every name and every number you write must appear in that story, in "context" or in CLUB DATA, written exactly the same way (copy digits as given, e.g. 1512 not 1.512). A FINISHED season in CLUB DATA is over (past tense).\n' +
     (kind === 'wk' ? '- "title": a punchy tabloid headline, plain text, max 90 characters, no asterisks, with the main name of the story.\n' : '- "title": always "".\n') +
     '- "body": ' + (kind === 'wk' ? '2-3 sentences' : '1-2 sentences') + ', at most "max" characters; wrap 1-3 key names or numbers in *single asterisks* (bold). No other markdown, no emoji, no hashtags, no links, no @mentions.\n' +
     '- Vary the angle, the opening and the wording between stories' + (recent && recent.length ? ', and do not reuse the patterns of the previous titles' : '') + '.\n' +
     (kind === 'wk' ? aiStyleEx(en) : '') +
     'Return JSON only: {"stories":[{"k":"<same k>","title":"...","body":"..."}]}, one item per input story, same order.\n\n' +
     'Style guide from the editor (follow it for voice, tone and wording; if it conflicts with the strict rules above, the strict rules win):\n' + aiTone(c);
-  var user = JSON.stringify({ context: ctx || {}, previousTitles: recent || [],
+  var user = (club ? 'CLUB DATA:\n' + club + '\n\nTASK:\n' : '') + JSON.stringify({ context: ctx || {}, previousTitles: recent || [],
     stories: L.map(function(s){ return { k: s.k, section: s.section, title: s.title, body: s.body, max: s.max }; }) });
   return aiGen(sys, user, c.model).then(function(t){
     var j = aiJson(t), arr = j && (Array.isArray(j) ? j : j.stories);
@@ -243,7 +243,7 @@ function aiColText(a, max, defTitle){
 // 🗞️ Weekly AI columns (default parts 'over' / 'fun', briefs from the Weekly settings) → Promise {cols, n, of, bad[], why}. Never rejects.
 // len = length asked when the brief gives none; max = layout cap (longer text is cut at a sentence end).
 var AI_COL_LEN = { over: 1000, fun: 500 }, AI_COL_MAX = { over: 1600, fun: 900 };
-function aiCols(X, ctx, recent){
+function aiCols(X, ctx, recent, club){
   var B = X.cfg.base, ks = ['over', 'fun'].filter(function(k){ return B.indexOf(k) >= 0; }), c = aiCfg(), en = X.en;
   if(!ks.length) return Promise.resolve({ cols: {}, n: 0, of: 0, bad: [] });
   if(!aiReady()) return Promise.resolve({ cols: {}, n: 0, of: ks.length, bad: [], why: arL('chưa có Gemini API key', 'no Gemini API key') });
@@ -252,14 +252,14 @@ function aiCols(X, ctx, recent){
   var sys = 'You are a columnist of "PesNews Weekly", the weekly tabloid of an office eFootball (PES) club. Every "team" is a club member (a person) playing the others in seasons (league, cup, ...). Write the requested column(s) of this edition, following each column\'s "brief" from the editor; "context" holds this edition\'s data ("highlights" are its stories).\n' +
     'Rules:\n' +
     '- Write in ' + (en ? 'English' : 'Vietnamese (natural, with full diacritics)') + '.\n' +
-    '- These are opinion / humour columns: comments, predictions, jokes, nicknames and playful exaggeration are welcome. Only real results, scores and standings you quote should match "context".\n' +
+    '- These are opinion / humour columns: comments, predictions, jokes, nicknames and playful exaggeration are welcome. Only real results, scores and standings you quote should match "context" or CLUB DATA (all seasons, Elo, trophies, head-to-head: use it for history and rivalries). A FINISHED season is over (past tense).\n' +
     '- Length: follow the brief; if it gives none, about "length" characters for the body.\n' +
     '- Each column: "title" = a catchy headline, plain text, max 90 characters; "body" = plain text, paragraphs separated by a single \\n; you may wrap a few key names in *single asterisks* (bold). No other markdown (no headings, no lists), no emoji, no links, no @mentions.\n' +
     '- Friendly banter only: never insult anyone.\n' +
     (recent && recent.length ? '- Do not reuse the patterns of the previous titles.\n' : '') +
     'Return JSON only: {' + ks.map(function(k){ return '"' + k + '":{"title":"...","body":"..."}'; }).join(',') + '}\n\n' +
     'Style guide from the editor (voice, tone and wording):\n' + aiTone(c);
-  var user = JSON.stringify({ context: ctx, previousTitles: recent || [],
+  var user = (club ? 'CLUB DATA:\n' + club + '\n\nTASK:\n' : '') + JSON.stringify({ context: ctx, previousTitles: recent || [],
     columns: ks.map(function(k){ return { k: k, column: label[k], brief: brief[k], length: AI_COL_LEN[k] }; }) });
   var nm = function(k){ return k === 'over' ? arL('Nhận định', 'Overview') : arL('Góc hài hước', 'Fun corner'); };
   var parse = function(t){
@@ -288,8 +288,8 @@ function aiWeekly(X){
   var list = [X.lead].concat(X.side), en = X.en, ctx = aiWkCtx(X);
   var stories = list.map(function(s){ return { k: s.k, section: s.kick, title: awPlain(s.title), body: awPlain(s.body) }; });
   var recent = awLog().slice(-3).map(function(r){ return r.title; }).filter(Boolean);
-  var cctx = Object.assign({ highlights: stories.map(function(s){ return s.title + '. ' + s.body.replace(/\*/g, ''); }) }, ctx);
-  return Promise.all([aiRewrite('wk', stories, ctx, en, recent), aiCols(X, cctx, recent)]).then(function(r){
+  var cctx = Object.assign({ highlights: stories.map(function(s){ return s.title + '. ' + s.body.replace(/\*/g, ''); }) }, ctx), club = aiClubCtx();
+  return Promise.all([aiRewrite('wk', stories, ctx, en, recent, club), aiCols(X, cctx, recent, club)]).then(function(r){
     var o = r[0], cl = r[1], a = o.ai;
     list.forEach(function(s, i){ var x = o.res[i]; if(x){ s.title = x.title; s.body = x.body; } });
     X.cols = cl.cols;
@@ -314,6 +314,106 @@ function aiNewsPrompt(){
   var c = ((typeof state !== 'undefined' && state && state.autoRemind) || {}).news || {};
   return String(c.prompt || '').slice(0, AI_NEWS_P_MAX);
 }
+// ---------- Club data (the same for every AI call: 📰 PesNews, 🗞️ Weekly, 🤖 TeoRobot) ----------
+// Plain text: today, members, all-time Elo, PES Ranking, every season (status, table / groups, results with dates, fixtures).
+// At most AI_CTX_MAX characters (~35-40k tokens): far inside Gemini's context and inside the free 250K tokens / minute even with
+// a few calls in the same minute (the 15 calls / minute limit comes first). Too long → results of the oldest seasons go first.
+var AI_CTX_MAX = 120000;
+function aiN(v){ return Math.round(v); }
+// Season ids, newest first (header order); focus = season id put first (its results are the last to be left out).
+function aiSeasonIds(focus){
+  var ss = (typeof state !== 'undefined' && state && state.seasons) || {}, seen = {}, ids = [];
+  (focus ? [focus] : []).concat((state.seasonOrder && state.seasonOrder.length) ? state.seasonOrder : Object.keys(ss)).concat(Object.keys(ss)).forEach(function(id){
+    if(ss[id] && !seen[id] && ss[id].mode !== 'legend' && ss[id].mode !== 'ranking'){ seen[id] = 1; ids.push(id); }
+  });
+  return ids;
+}
+function aiRow(r, i, s){
+  return (i + 1) + '. ' + awNm(s, r.idx) + ': ' + r.Pts + 'pts P' + r.P + ' W' + r.W + ' D' + r.D + ' L' + r.L + ' GF' + r.GF + ' GA' + r.GA;
+}
+// Status of a season: {st: 'FINISHED' | 'ONGOING' | 'NOT STARTED', fin, all (matches), played}.
+function aiSeasonStatus(s){
+  var fin = null, all = [];
+  try { fin = careerSeasonFinishes(s); } catch(e){ fin = null; }
+  try { all = collectSeasonMatches(s).filter(function(m){ return m.rest == null; }); } catch(e){}
+  var played = all.filter(function(m){ return m.res; });
+  return { st: fin || s.locked || s.forceEnded ? 'FINISHED' : played.length ? 'ONGOING' : 'NOT STARTED', fin: fin, all: all, played: played };
+}
+// One season → {core: header + table, res: results / upcoming fixtures}.
+function aiSeasonText(s){
+  var mode = s.mode || 'league', S = aiSeasonStatus(s), fin = S.fin, all = S.all, played = S.played, L = [], R = [];
+  var dbl = typeof seasonIsDoubles === 'function' && seasonIsDoubles(s), info = [mode];
+  if(typeof seasonKind === 'function' && seasonKind(s) === 'playoff') info.push('playoff (not official)');
+  if(dbl) info.push('doubles');
+  if(s.statsOff) info.push('not counted in all-time stats');
+  var med = S.st;
+  if(fin){
+    var by = { gold: [], silver: [], bronze: [] };
+    Object.keys(fin).forEach(function(i){ if(fin[i].medal && by[fin[i].medal]) by[fin[i].medal].push(awNm(s, +i)); });
+    med += (by.gold.length ? ' · champion: ' + by.gold.join(', ') : '') + (by.silver.length ? ' · runner-up: ' + by.silver.join(', ') : '') +
+      (by.bronze.length ? ' · 3rd: ' + by.bronze.join(', ') : '');
+  }
+  L.push('=== SEASON "' + (s.name || '?') + '" (' + info.join(', ') + ') · ' + med + ' · played ' + played.length + '/' + all.length + ' matches');
+  if(dbl && typeof seasonPair === 'function') L.push('Pairs: ' + (s.teams || []).map(function(t, i){
+    var p = seasonPair(s, i); return awNm(s, i) + (p && p.length ? ' = ' + p.join(' + ') : '');
+  }).join('; '));
+  else L.push('Players: ' + (s.teams || []).map(function(_, i){ return awNm(s, i); }).filter(function(n){ return !/^bye$/i.test(n); }).join(', '));
+  var tb = awTable(s), gr = awGroups(s);
+  if(tb) L.push('Table (win 3, draw 1):\n' + tb.map(function(r, i){ return aiRow(r, i, s); }).join('\n'));
+  if(gr) gr.forEach(function(g){ L.push('Group ' + g.g + ':\n' + g.rows.map(function(r, i){ return aiRow(r, i, s); }).join('\n')); });
+  if(played.length){
+    R.push('Results (stage: home score away' + (played.some(function(m){ return m.ko; }) ? '; knock-out = series score in games won' : '') + '; -1 = not played/forfeit):');
+    played.forEach(function(m){
+      var at = fin ? 0 : awAt(s, m);
+      R.push(m.stage + ': ' + awNm(s, m.home) + ' ' + m.res.hg + '-' + m.res.ag + ' ' + awNm(s, m.away) + (at ? ' [' + new Date(at + 7 * 3600e3).toISOString().slice(0, 10) + ']' : ''));
+    });
+  }
+  if(S.st !== 'FINISHED'){
+    var up = all.filter(function(m){ return !m.res; });
+    if(up.length){
+      R.push('Not played yet:');
+      up.slice(0, 80).forEach(function(m){
+        var d = ((s.remind || {})[m.round] || {}).date;
+        R.push(m.stage + ': ' + awNm(s, m.home) + ' vs ' + awNm(s, m.away) + (d ? ' [match day ' + d + ']' : ''));
+      });
+    }
+  }
+  return { core: L.join('\n'), res: R.join('\n') };
+}
+// The whole club as plain text (newest season first, focus season first), at most max characters (default AI_CTX_MAX).
+function aiClubCtx(max, focus){
+  max = max || AI_CTX_MAX;
+  var head = [], now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  head.push('Today (Vietnam): ' + now + ' · website: ' + (typeof AP_WEB === 'string' ? AP_WEB : ''));
+  head.push('Season status: FINISHED = over (past), ONGOING = being played now, NOT STARTED = upcoming.');
+  head.push('Club members: ' + (state.teamMasterList || []).join(', '));
+  try {
+    var cd = careerData(state), tro = cd.trophies;
+    head.push('ALL-TIME ELO (singles; rank. name: Elo, peak, P W-D-L, goals GF-GA, trophy points, gold/silver/bronze medals):\n' +
+      careerEloTable(cd, false).map(function(t, i){
+        var tr = tro[t.name.toLowerCase()], mc = medalCount(tr ? tr.list : []);
+        return (i + 1) + '. ' + t.name + ': ' + aiN(t.elo) + ', peak ' + aiN(t.peak) + ', P' + t.P + ' ' + t.W + '-' + t.D + '-' + t.L +
+          ', ' + t.GF + '-' + t.GA + ', ' + (tr ? tr.pts : 0) + 'pts, ' + mc.gold + '/' + mc.silver + '/' + mc.bronze;
+      }).join('\n'));
+  } catch(e){}
+  try {
+    var d = prData(state);
+    if(d.latest) head.push('PES RANKING ' + d.latest + ' (points from finished official seasons; total = this year + half of last year):\n' +
+      pesRankTable(d.latest).map(function(r, i){ return (i + 1) + '. ' + r.name + ': ' + r.total; }).join('\n'));
+  } catch(e){}
+  var blocks = aiSeasonIds(focus).map(function(id){
+    try { return aiSeasonText(state.seasons[id]); } catch(e){ return { core: '=== SEASON "' + (state.seasons[id].name || id) + '"', res: '' }; }
+  });
+  var text = head.join('\n\n'), size = text.length;
+  blocks.forEach(function(b){ size += b.core.length + 2; });
+  var keep = blocks.map(function(b){
+    if(!b.res || size + b.res.length + 1 > max) return b.res ? '(results left out: too long)' : '';
+    size += b.res.length + 1;
+    return b.res;
+  });
+  blocks.forEach(function(b, i){ text += '\n\n' + b.core + (keep[i] ? '\n' + keep[i] : ''); });
+  return text.slice(0, max);
+}
 // 📰 PesNews: items of apNewsItems (text = Slack mrkdwn) → Promise {items (same tag / h), ai}. Never rejects.
 // Free writing from the prompt (like the Weekly columns): no name / number checks; an item the AI skips keeps its local text.
 function aiNews(s, items, en){
@@ -326,13 +426,18 @@ function aiNews(s, items, en){
     'Rules:\n' +
     '- Write in ' + (en ? 'English' : 'Vietnamese (natural, with full diacritics)') + '.\n' +
     '- Free writing: comments, predictions, jokes, nicknames, rumours and playful exaggeration are welcome; keep each item about the same people as its draft. Only real results and scores you quote should match the draft.\n' +
+    '- CLUB DATA (all seasons, tables, results, Elo, trophies) is background: use it to understand and enrich the items (standings, form, rivalries, history), but keep each item about its draft.\n' +
+    '- Timing: "today" is the date of posting; "season" is the season these news are posted in. Check every season\'s status in CLUB DATA: a FINISHED season is over – talk about it in the past tense, never as upcoming, about to start or still running. Only a NOT STARTED season is upcoming.\n' +
     '- Length: follow the brief; if it gives none, 1-2 sentences per item (max ' + AI_NEWS_MAX + ' characters).\n' +
     '- Each item: "body" = one paragraph of plain text; you may wrap 1-3 key names in *single asterisks* (bold). No other markdown, no emoji, no hashtags, no links, no @mentions.\n' +
     '- Friendly banter only: never insult anyone.\n' +
     '- Vary the angle, the opening and the wording between items.\n' +
     'Return JSON only: {"items":[{"k":"<same k>","body":"..."}]}, one per input item, same order.\n\n' +
     'Style guide from the editor (voice, tone and wording):\n' + aiTone(c);
-  var user = JSON.stringify({ season: String(s && s.name || ''), brief: aiNewsPrompt() || AI_NEWS_P, items: list });
+  var sid = null;
+  try { sid = s ? careerSeasonIdOf(s) : null; } catch(e){}
+  var user = 'CLUB DATA:\n' + aiClubCtx(AI_CTX_MAX, sid) + '\n\nTASK:\n' +
+    JSON.stringify({ today: arToday(), season: { name: String(s && s.name || ''), status: s ? aiSeasonStatus(s).st : '' }, brief: aiNewsPrompt() || AI_NEWS_P, items: list });
   var parse = function(t){
     var j = aiJson(t), arr = j && (Array.isArray(j) ? j : j.items || j.news || j.stories);
     if(!Array.isArray(arr)) throw new Error(arL('AI trả sai định dạng', 'bad AI format'));
