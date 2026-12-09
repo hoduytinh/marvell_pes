@@ -19,7 +19,7 @@
 //   round in progress of that season that has a thread link:
 // - state.autoRemind.news = {from, to} 'HH:MM' window (default 08:00-17:00), lang, prompt (AI brief, auto-ai.js aiNews);
 //   per season season.autoNews = {on, n news per post, k posts/day}.
-// - The k post times of a day are random (fixed per day: apNewsSlots) inside the window.
+// - The k post times of a day are random (fixed per day: apNewsSlots), one in each of k equal parts of the window.
 // - Bot only: state.autoRemind.newsLog = {day, s: {sid: {p: posts done today, h: [hashes of today's news]}}};
 //   all posts done → nothing more that day. No round in progress with a thread link → nothing is posted but the
 //   post still counts. Nothing on Saturday / Sunday. 📣 posts one batch by hand (webhook, not counted).
@@ -558,12 +558,13 @@ function apImgCell(x, a){
 }
 
 // ---------- 📰 PesNews ----------
-// The k post times of a season's day (n news each): random in the window, the same all day (seeded by system|season|day).
+// The k post times of a season's day (n news each), the same all day (seeded by system|season|day): the window is cut
+// into k equal parts and each post gets a random time in the middle 70% of its part → spread over the window,
+// two posts at least 30% of a part apart (window 08:00-17:00, k = 3 → parts of 3 h, gap ≥ 54 min).
 function apNewsSlots(sid, day, c){
-  var w = apNewsWin(), a = apMin(w.from), b = apMin(w.to), out = [];
+  var w = apNewsWin(), a = apMin(w.from), b = apMin(w.to), seg = (b - a) / c.k, out = [];
   var rng = snRng(snHash(PES_SYSTEM_ID + '|' + sid + '|' + day));
-  for(var i = 0; i < c.k; i++) out.push(a + Math.floor(rng() * (b - a + 1)));
-  out.sort(function(x, y){ return x - y; });
+  for(var i = 0; i < c.k; i++) out.push(Math.min(b, a + Math.round(seg * (i + 0.15 + 0.7 * rng()))));
   return out.map(function(m){ return { t: apHM(m), n: c.n }; });
 }
 function apNewsLog(sid){
