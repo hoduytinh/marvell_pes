@@ -21206,7 +21206,10 @@
             "at": 1796610316662,
             "by": "auto"
           },
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796610316626729"
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796610316626729",
+          "sent": {
+            "normal": "2026-12-07|2026-12-10"
+          }
         },
         "V1": {
           "img": {
@@ -21260,7 +21263,10 @@
             "by": "auto"
           },
           "date": "2026-12-07",
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796610316802309"
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796610316802309",
+          "sent": {
+            "normal": "2026-12-07|2026-12-10"
+          }
         },
         "V11": {
           "img": {
@@ -22791,7 +22797,10 @@
             "at": 1796641897591,
             "by": "admin"
           },
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796641897419779"
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796641897419779",
+          "sent": {
+            "normal": "2026-12-07|2026-12-10"
+          }
         },
         "V11": {
           "img": {
@@ -26358,7 +26367,10 @@
             "at": 1796610316440,
             "by": "auto"
           },
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796610316415209"
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796610316415209",
+          "sent": {
+            "normal": "2026-12-07|2026-12-10"
+          }
         },
         "Vòng bảng · L1": {
           "img": {
@@ -28844,7 +28856,7 @@
     },
     "md": 10,
     "on": true,
-    "last": "2026-12-09",
+    "last": "2026-12-10",
     "post": {
       "lang": "en",
       "theme": "white"
