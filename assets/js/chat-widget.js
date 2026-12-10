@@ -256,6 +256,10 @@
       '#chatHead strong{font-size:15px;color:var(--c-head-text)}',
       '#chatHead .chat-who{font-size:12px;color:var(--c-head-text);opacity:.85;display:flex;align-items:center;gap:6px}',
       '#chatHead .chat-change{cursor:pointer;text-decoration:underline;font-size:11px}',
+      '#chatHead .chat-head-r{display:flex;align-items:center;gap:8px}',
+      '#chatSizeBtn{border:1px solid var(--c-control-border);background:var(--c-control-bg);color:var(--c-control-text);border-radius:8px;font-size:11px;font-weight:800;padding:3px 7px;cursor:pointer}',
+      '#chatGrip{position:absolute;left:0;top:0;width:18px;height:18px;z-index:3;cursor:nwse-resize;touch-action:none;border-top:3px solid var(--c-control-border);border-left:3px solid var(--c-control-border);border-top-left-radius:16px}',
+      '@media (max-width:700px){#chatSizeBtn,#chatGrip{display:none}}',
       '#chatBody{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}',
       // Name gate
       '#chatGate{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;padding:18px 16px;gap:10px}',
@@ -332,8 +336,10 @@
     panel.innerHTML = [
       '<div id="chatHead">',
         '<strong>💬 Chat phòng chung</strong>',
-        '<span class="chat-who" id="chatWho"></span>',
+        '<span class="chat-head-r"><span class="chat-who" id="chatWho"></span>',
+        '<button id="chatSizeBtn" type="button" title="Cỡ khung: M (mặc định) → L → XL. Kéo góc trên-trái để chỉnh tự do, double-click góc đó để về mặc định.">⤢ M</button></span>',
       '</div>',
+      '<div id="chatGrip" title="Cỡ khung: M (mặc định) → L → XL. Kéo góc trên-trái để chỉnh tự do, double-click góc đó để về mặc định."></div>',
       '<div id="chatBody">',
         // Name gate
         '<div id="chatGate">',
@@ -364,6 +370,17 @@
 
     document.body.appendChild(fab);
     document.body.appendChild(panel);
+    if(typeof window.pesPanelSize === 'function') {
+      window.pesPanelSize(panel, document.getElementById('chatSizeBtn'), document.getElementById('chatGrip'), 'pesChatSize',
+        [['M'], ['L', 480, 660], ['XL', 640, 2000]], function(v) {
+          panel.style.width = v ? v.w + 'px' : '';
+          panel.style.height = v ? v.h + 'px' : '';
+          panel.style.maxHeight = v ? 'none' : '';
+        });
+    } else {
+      document.getElementById('chatSizeBtn').style.display = 'none';
+      document.getElementById('chatGrip').style.display = 'none';
+    }
 
     // Bong bóng lời mời chat (gây chú ý)
     var invite = createEl('div', '', '<span class="chat-invite-x" id="chatInviteX">×</span><span id="chatInviteText"></span>');

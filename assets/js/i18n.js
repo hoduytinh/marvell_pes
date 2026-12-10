@@ -435,6 +435,7 @@
     '🎮 Khẩu chiến PES tại đây!': '🎮 PES showdown right here!',
     '🏆 Trash-talk trước trận nào!': '🏆 Trash-talk before the match!',
     '💬 Chat phòng chung': '💬 Group chat',
+    'Cỡ khung: M (mặc định) → L → XL. Kéo góc trên-trái để chỉnh tự do, double-click góc đó để về mặc định.': 'Panel size: M (default) → L → XL. Drag the top-left corner for a free size, double-click it to reset.',
     '💬 Vào tám chuyện nào!': '💬 Come and chat!',
     '🔥 Có người đang chờ bạn chat!': '🔥 Someone is waiting to chat with you!',
     '😎 Đừng im lặng, vào chat thôi!': '😎 Don\'t stay quiet — come chat!',

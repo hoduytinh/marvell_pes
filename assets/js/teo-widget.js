@@ -691,7 +691,12 @@
       '#teoPanel{position:fixed;right:18px;bottom:76px;z-index:9999;width:560px;max-width:calc(100vw - 24px);max-height:78vh;overflow:hidden;background:linear-gradient(160deg,var(--teo-bg1) 0%,var(--teo-bg2) 45%,var(--teo-bg3) 100%);color:var(--teo-text);border:1px solid var(--teo-border);border-radius:16px;box-shadow:0 24px 50px rgba(2,132,199,.22);display:none}',
       '#teoPanel.open{display:block;animation:teoPop .16s ease-out}',
       '@keyframes teoPop{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}',
-      '#teoHead{display:flex;justify-content:center;align-items:center;padding:14px 16px;border-bottom:1px solid var(--teo-border);background:linear-gradient(90deg,var(--teo-head1),var(--teo-head2))}',
+      '#teoHead{position:relative;display:flex;justify-content:center;align-items:center;padding:14px 16px;border-bottom:1px solid var(--teo-border);background:linear-gradient(90deg,var(--teo-head1),var(--teo-head2))}',
+      '#teoSizeBtn{position:absolute;right:12px;top:50%;transform:translateY(-50%);border:1px solid var(--teo-control-border);background:var(--teo-control-bg);color:var(--teo-control-text);border-radius:8px;font-size:11px;font-weight:800;padding:3px 7px;cursor:pointer}',
+      '#teoGrip{position:absolute;left:0;top:0;width:18px;height:18px;z-index:3;cursor:nwse-resize;touch-action:none;border-top:3px solid var(--teo-control-border);border-left:3px solid var(--teo-control-border);border-top-left-radius:16px}',
+      '#teoPanel.open.teo-sized{display:flex;flex-direction:column}',
+      '#teoPanel.teo-sized #teoBody{flex:1 1 auto;min-height:0;max-height:none}',
+      '@media (max-width: 700px){#teoSizeBtn,#teoGrip{display:none}}',
       '#teoHead strong{font-size:15px;color:var(--teo-head-text)}',
       '#teoBody{padding:14px 16px;overflow:auto;max-height:calc(78vh - 62px)}',
       '#teoTopRow{display:block}',
@@ -764,6 +769,58 @@
     document.head.appendChild(style);
   }
 
+  // Resizable floating panel (Teo + Chat): size button cycles presets (index 0 = CSS default), grip at the top-left corner
+  // drags a free size (panel is anchored bottom-right), double-click the grip = default. Saved per browser in localStorage[key].
+  // Off on phones (<=700px: CSS media rules). apply(v) gets {w,h} in px or null (= default).
+  function pesPanelSize(panel, btn, grip, key, presets, apply) {
+    var cur = null;
+    try { cur = JSON.parse(localStorage.getItem(key) || 'null'); } catch(_) {}
+    function small() { return window.innerWidth <= 700; }
+    function fit(v) {
+      if(!v) return null;
+      var bottom = parseFloat(getComputedStyle(panel).bottom) || 0;
+      return { w: Math.round(Math.max(300, Math.min(window.innerWidth - 24, +v.w || 0))),
+        h: Math.round(Math.max(320, Math.min(window.innerHeight - bottom - 12, +v.h || 0))) };
+    }
+    function idx() {
+      if(!cur) return 0;
+      for(var i = 1; i < presets.length; i++) if(presets[i][1] === cur.w && presets[i][2] === cur.h) return i;
+      return -1;
+    }
+    function set(v, save) {
+      cur = v;
+      var i = idx();
+      apply(small() ? null : fit(v));
+      btn.textContent = '⤢ ' + (i < 0 ? '✎' : presets[i][0]);
+      if(save) try { if(v) localStorage.setItem(key, JSON.stringify(v)); else localStorage.removeItem(key); } catch(_) {}
+    }
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      var n = (idx() + 1) % presets.length;
+      set(n ? { w: presets[n][1], h: presets[n][2] } : null, true);
+    });
+    grip.addEventListener('dblclick', function() { set(null, true); });
+    grip.addEventListener('pointerdown', function(e) {
+      if(small()) return;
+      e.preventDefault();
+      var r = panel.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
+      try { grip.setPointerCapture(e.pointerId); } catch(_) {}
+      function move(ev) { set(fit({ w: r.width + sx - ev.clientX, h: r.height + sy - ev.clientY }), false); }
+      function up() {
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('pointerup', up);
+        grip.removeEventListener('pointercancel', up);
+        set(cur, true);
+      }
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up);
+      grip.addEventListener('pointercancel', up);
+    });
+    window.addEventListener('resize', function() { set(cur, false); });
+    set(cur, false);
+  }
+  window.pesPanelSize = pesPanelSize;
+
   function mountTeo() {
     if(document.getElementById('teoFab')) return;
 
@@ -828,10 +885,29 @@
         '<span>🎙️ ' + L('Bình luận viên tự động', 'Auto commentator') + '<small>' + L('Tèo bình luận khi có kết quả mới và thỉnh thoảng đọc tin nóng từ PesNews.', 'Teo comments on new results and now and then reads out a headline from PesNews.') + '</small></span></label></div>'
     ].join('');
 
+    var sizeBtn = createEl('button', '', '⤢ M');
+    sizeBtn.id = 'teoSizeBtn';
+    sizeBtn.type = 'button';
+    sizeBtn.title = L('Cỡ khung: M (mặc định) → L → XL. Kéo góc trên-trái để chỉnh tự do, double-click góc đó để về mặc định.',
+      'Panel size: M (default) → L → XL. Drag the top-left corner for a free size, double-click it to reset.');
+    head.appendChild(sizeBtn);
+    var grip = createEl('div');
+    grip.id = 'teoGrip';
+    grip.title = sizeBtn.title;
+
+    panel.appendChild(grip);
     panel.appendChild(head);
     panel.appendChild(body);
     document.body.appendChild(fab);
     document.body.appendChild(panel);
+    pesPanelSize(panel, sizeBtn, grip, 'pesTeoSize', [['M'], ['L', 760, 760], ['XL', 1000, 2000]], function(v) {
+      var res = document.getElementById('teoResult');
+      panel.classList.toggle('teo-sized', !!v);
+      panel.style.width = v ? v.w + 'px' : '';
+      panel.style.height = v ? v.h + 'px' : '';
+      panel.style.maxHeight = v ? 'none' : '';
+      if(res) res.style.maxHeight = v ? Math.max(200, v.h - 330) + 'px' : '';
+    });
 
     var fnEl = document.getElementById('teoFunction');
     var fnDescEl = document.getElementById('teoFunctionDesc');
