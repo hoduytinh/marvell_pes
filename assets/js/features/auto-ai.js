@@ -35,8 +35,10 @@ function aiLabel(ai){
   return '📝 Local' + (ai.why ? ' (' + ai.why + ')' : '');
 }
 
+// HTTP 503 "high demand" (temporary) → wait and retry (ms per retry).
+var AI_BUSY_WAIT = [3000, 8000];
 // One Gemini call → Promise of the reply text.
-function aiGen(sys, user, model, moved){
+function aiGen(sys, user, model, moved, busy){
   model = model || aiCfg().model;
   if(AI_MODEL_MOVED[model]) model = AI_MODEL_MOVED[model];
   var px = aiProxy(), key = aiKey();
@@ -65,7 +67,10 @@ function aiGen(sys, user, model, moved){
       // "model X is no longer available ... use models/Y" → retry once with Y.
       var nx = !moved && /HTTP 404/.test(e && e.message) && /\buse (?:models\/)?(gemini-[A-Za-z0-9_.-]+)/i.exec(e.message);
       var to = nx && nx[1].replace(/\.+$/, '');
-      if(to && to !== model && AI_MODEL_RE.test(to)){ AI_MODEL_MOVED[model] = to; return aiGen(sys, user, to, true); }
+      if(to && to !== model && AI_MODEL_RE.test(to)){ AI_MODEL_MOVED[model] = to; return aiGen(sys, user, to, true, busy); }
+      var b = busy || 0;
+      if(/HTTP 503/.test(e && e.message) && b < AI_BUSY_WAIT.length)
+        return new Promise(function(ok){ setTimeout(ok, AI_BUSY_WAIT[b]); }).then(function(){ return aiGen(sys, user, model, moved, b + 1); });
       throw e;
     });
 }

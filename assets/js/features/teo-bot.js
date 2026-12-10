@@ -26,6 +26,8 @@ function teoBotErr(e){
   var m = String(e && e.message || e), en = typeof crL === 'function' && crL('', 'en') === 'en';
   if(/^limit:club/.test(m)) return en ? 'TeoRobot reached the club limit for today, try again tomorrow.' : 'TeoRobot đã hết lượt hôm nay của cả CLB, mai hỏi tiếp nhé.';
   if(/^limit:user/.test(m)) return en ? 'You used all your TeoRobot questions for today.' : 'Bạn đã hết lượt hỏi TeoRobot hôm nay.';
+  if(/HTTP 503|high demand|overloaded|UNAVAILABLE/i.test(m)) return en ? 'TeoRobot: Gemini is overloaded right now (Google side), try again in 1-2 minutes.'
+    : 'TeoRobot: Gemini đang quá tải (phía Google), thử lại sau 1-2 phút nhé.';
   if(/HTTP 429|RESOURCE_EXHAUSTED/i.test(m)) return en ? 'TeoRobot is busy (Gemini limit), try again in a minute.' : 'TeoRobot đang bận (giới hạn Gemini), thử lại sau ít phút.';
   if(/origin not allowed: null\b/.test(m)) return en ? 'TeoRobot only works when the site is opened over https:// (GitHub Pages) or http://localhost – not as a local file.'
     : 'TeoRobot chỉ chạy khi mở web qua https:// (GitHub Pages) hoặc http://localhost – không mở file trực tiếp (file://).';

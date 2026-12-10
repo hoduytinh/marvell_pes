@@ -12,6 +12,8 @@
 //      MAX_PER_DAY      (Text)    300  số câu hỏi / cả CLB / ngày (≤ 400 vì KV free chỉ 1000 lần ghi/ngày, mỗi câu ghi 2 lần;
 //                                      Gemini free 3.5-flash-lite = 500 lần/ngày/project, dùng chung với Weekly/PesNews nếu cùng project)
 //      MODEL            (Text)    (tuỳ chọn) ép model, vd gemini-3.5-flash-lite; trống = model của web (⚙️ Setting)
+//      FALLBACK_MODELS  (Text)    (tuỳ chọn) model dự phòng khi model chính quá tải (HTTP 503), cách nhau dấu phẩy
+//                                      vd gemini-flash-lite-latest,gemini-flash-latest (mỗi lần thử = 1 lượt RPD của model đó)
 // 4) (Nên có, để giới hạn lượt) Storage & Databases → KV → Create namespace "teo_rl";
 //    Worker → Settings → Bindings → Add → KV namespace → Variable name: TEO_RL → chọn teo_rl → Deploy.
 //    Không có TEO_RL → không giới hạn lượt (chỉ còn giới hạn của Google).
@@ -22,6 +24,7 @@ const DEF_ORIGINS = 'https://hoduytinh.github.io';
 const DEF_MODEL = 'gemini-3.5-flash-lite'; // free: 15 RPM / 250K TPM / 500 RPD
 const MODEL_RE = /^gemini-[A-Za-z0-9_.-]{1,60}$/;
 const MAX_BODY = 400000, MAX_Q = 600, MAX_CTX = 180000, MAX_PERSONA = 2000, MAX_HIST = 10, MAX_ANSWER = 2000;
+const BUSY_WAIT = [2000, 5000]; // HTTP 503 "high demand" → wait and retry the same model, then the fallback models
 
 const RULES = [
   'You are TeoRobot 🤖, the chat assistant of Marvell PES Club – an office eFootball (PES) club. Members play each other in seasons',
@@ -117,6 +120,22 @@ async function handle(req, env, json){
     .map(m => str(m && m.n, 40).replace(/\s+/g, ' ') + ': ' + str(m && m.t, 300).replace(/\s+/g, ' ')).join('\n');
   const user = 'CLUB DATA:\n' + str(b.ctx, MAX_CTX) + '\n\n' + (hist ? 'RECENT CHAT (oldest first):\n' + hist + '\n\n' : '') +
     'QUESTION from ' + (str(b.who, 40).replace(/\s+/g, ' ') || '?') + ':\n' + q;
-  const out = await gemini(env, model, sys, user);
-  return out.answer ? json(out) : json({ error: out.error }, out.status === 429 ? 429 : 502);
+  const out = await geminiBusy(env, model, sys, user);
+  return out.answer ? json(out) : json({ error: out.error }, out.status === 429 || out.status === 503 ? out.status : 502);
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Gemini 503 (overloaded, temporary) → retry after BUSY_WAIT, then try FALLBACK_MODELS once each; other errors return at once.
+async function geminiBusy(env, model, sys, user){
+  let out = await gemini(env, model, sys, user);
+  for(let i = 0; out.status === 503 && i < BUSY_WAIT.length; i++){
+    await sleep(BUSY_WAIT[i]);
+    out = await gemini(env, model, sys, user);
+  }
+  const fb = String(env.FALLBACK_MODELS || '').split(',').map(s => s.trim()).filter(m => MODEL_RE.test(m) && m !== model);
+  for(let i = 0; out.status === 503 && i < fb.length; i++){
+    const o = await gemini(env, fb[i], sys, user);
+    if(o.answer){ out = o; break; } // failed fallback → keep the 503 message
+  }
+  return out;
 }
