@@ -21376,7 +21376,7 @@
       "autoNews": {
         "n": 2,
         "k": 1,
-        "on": true
+        "on": false
       },
       "autoPost": {
         "every": 7,
@@ -23005,7 +23005,7 @@
       "autoNews": {
         "n": 2,
         "k": 1,
-        "on": true
+        "on": false
       },
       "autoPost": {
         "every": 7,
@@ -26448,7 +26448,7 @@
       "autoNews": {
         "n": 2,
         "k": 1,
-        "on": true
+        "on": false
       },
       "autoPost": {
         "on": true,
