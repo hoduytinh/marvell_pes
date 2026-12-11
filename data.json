@@ -23033,7 +23033,7 @@
       },
       "autoPost": {
         "every": 7,
-        "per": 2,
+        "per": 3,
         "time": "09:00",
         "on": true,
         "fmt": "img"
