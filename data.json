@@ -26477,7 +26477,7 @@
       "autoPost": {
         "on": true,
         "every": 7,
-        "per": 1,
+        "per": 2,
         "time": "09:00",
         "fmt": "img"
       }
