@@ -14,10 +14,12 @@
 //   Knock-out matches are never forfeited.
 // - Tagged "Không thi đấu" matches (-1 result or -1 : -1 awaiting approval) count as played (round can be complete);
 //   the reminders list them as a warning (both teams 0 pts), and the day after the max day a notice is posted.
-// - Daily auto run: the GitHub Actions bot (.github/workflows/auto-remind.yml, twice an hour) posts after `time`;
-//   the browser of a logged-in visitor is only the fallback, AR_BOT_GRACE minutes later. Whoever is first claims the
+// - Daily auto run: ONLY the GitHub Actions bot (.github/workflows/auto-remind.yml) posts after `time` and sends the
+//   "Không thi đấu" forfeits (browsers never do it on their own: an old tab would act on stale data). It claims the
 //   day in Firebase (remind/<system>/<YYYY-MM-DD>, create-only rule) so it is posted once a day.
-//   Without that Firebase rule only cloud writers post, using state.autoRemind.last as the lock.
+//   Without that Firebase rule the lock is state.autoRemind.last.
+// - Bot health: users with the 'remind' permission check the bots' recent runs (public GitHub Actions API, every
+//   AR_BOT_EVERY): box on the 🤖 Auto page + ⚠️ on the header button when a bot stopped running or its last run failed.
 // - Per round: Normal and High are each posted ONCE (for the current match day), Urgent every day.
 //   Posted levels = the day records' `s` {round key: 'level|match day'} (+ season.remind[round].sent without the rule).
 // - Rounds without a Slack thread link are NOT posted, but still count as reminded (day record / sent levels).
@@ -28,20 +30,15 @@
 var AR_FB = 'https://pes-chat-box-default-rtdb.asia-southeast1.firebasedatabase.app';
 var AR_HOOK_RE = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_\/-]+$/;
 var AR_LV = { normal: 'Normal', high: 'High', urgent: 'Urgent', np: '⛔ Not played' };
-// Minutes after the send time before a browser posts instead of the GitHub Actions bot (fallback).
-var AR_BOT_GRACE = 120;
-var arBusy = false, arDlg = null, arDayInfo = { day: '', st: '', data: null };
+var arDlg = null, arDayInfo = { day: '', st: '', data: null };
 // Round rows are read-only until ✏️; edits stay as drafts until 💾 (key 'sid|round' → {date, thread, max, maxAuto}).
 var arEdit = {};
 // Slack webhook draft while ✏️ editing (null = locked).
 var arHookEdit = null;
 // Settings draft while ✏️ editing {time, lang, n, h, u, md} (strings; null = locked).
 var arSetEdit = null;
-// Forfeit submissions already tried this session ('sid|key|max') → not re-sent every minute.
+// Forfeit submissions already tried this session ('sid|key|max') → not re-sent.
 var arFfSkip = {};
-// Day (Vietnam) the timer last scanned for forfeits: max days only pass at midnight, so once a day is enough
-// (saving a round / the setting or switching ON scans again right away).
-var arFfDay = '';
 // Forfeit submissions in flight (promise) → the daily post waits so it can list them as "Không thi đấu".
 var arFfP = null;
 // Levels already posted by the daily run: {round key (arHistKey): {'level|match day': day posted}} (Firebase day records).
@@ -408,37 +405,6 @@ function arClaim(day, jobs){
   });
 }
 
-// Daily auto run (fallback of the GitHub Actions bot): any logged-in visitor, AR_BOT_GRACE minutes after the set time, once a day.
-function arTick(){
-  if(arBusy || typeof state === 'undefined' || !state || !authSession() || typeof PES_SYSTEM_ID === 'undefined') return;
-  var cfg = arCfg(), today = arToday(), lk = 'pesArDone@' + PES_SYSTEM_ID;
-  if(arFfDay !== today && arForfeit() >= 0) arFfDay = today; // -1 = not ready (OFF / submissions not loaded) → retry
-  if(!arAnyRemOn() || arHHMM() < arAddMin(cfg.time, AR_BOT_GRACE) || arFfP) return; // forfeits still being sent → next tick lists them as "Không thi đấu"
-  try { if(localStorage.getItem(lk) === today) return; } catch(e){}
-  var done = function(){ try { localStorage.setItem(lk, today); } catch(e){} };
-  var jobs = arJobs().filter(function(x){ return arRemOn(x.s); });
-  if(!jobs.length){ done(); return; }
-  arBusy = true;
-  // Posted levels first (Normal / High only once) — network error → retry next tick.
-  arLoadHist().then(function(h){
-    jobs = arJobs(true);
-    if(!jobs.length) return null;
-    return arClaim(today, jobs).then(function(r){
-      if(r === 'ok') return arSend(jobs).then(function(res){ arMarkSent(jobs, today, h === 'denied'); return res; });
-      if(r === 'denied' && typeof canWriteCloud === 'function' && canWriteCloud() && arCfg().last !== today){
-        arSetCfg({ last: today });
-        return arSend(jobs).then(function(res){ arMarkSent(jobs, today, true); return res; });
-      }
-    });
-  }).then(function(res){
-    done();
-    if(res && arCan()) toast('🔔 Remind: ' + arL('đã gửi ', 'sent ') + res.ok + '/' + jobs.length + (res.skip ? ' (' + res.skip + arL(' vòng chưa có link thread: bỏ qua)', ' without thread link: skipped)') : ''));
-    if(res && res.fail.length) console.warn('Auto Remind:', res.fail);
-    arRender();
-  }).catch(function(e){ console.warn('Auto Remind: check failed', e); })
-    .then(function(){ arBusy = false; });
-}
-
 // Auto Remind ON + past the max day: unplayed matches → a -1 : -1 ("Không thi đấu") submission awaiting
 // approval (result-submit.js). Skipped when the match already has a pending submission, or when a forfeit
 // for the same max day was sent before (rejected with "Cho gửi lại" → not re-sent until the max day changes).
@@ -489,11 +455,103 @@ function arSyncBtn(){
     var s = state.seasons[id] || {};
     return !!((s.autoPost && s.autoPost.on) || (s.autoNews && s.autoNews.on));
   });
-  var txt = '🤖 Auto ' + (on ? 'ON' : 'OFF');
+  var bad = arCan() ? arBotIssues() : [];
+  var txt = '🤖 Auto ' + (on ? 'ON' : 'OFF') + (bad.length ? ' ⚠️' : '');
   if(b.textContent !== txt) b.textContent = txt;
   b.classList.toggle('ar-on', on);
   b.classList.toggle('ar-off', !on);
-  b.title = arL('Slack tự động: nhắc lịch, post vòng, PesNews', 'Slack automation: reminders, round posts, PesNews');
+  b.classList.toggle('ar-bad', bad.length > 0);
+  b.title = arL('Slack tự động: nhắc lịch, post vòng, PesNews', 'Slack automation: reminders, round posts, PesNews') +
+    bad.map(function(x){ return '\n⚠️ ' + x.b.name + ': ' + x.msg; }).join('');
+}
+
+// ---------- Bot health (GitHub Actions runs, public API) ----------
+// max = minutes without a run before the bot counts as stopped (runs every 10-15 min; GitHub may delay some).
+var AR_BOTS = [
+  { wf: 'auto-remind.yml', name: '🤖 Auto (Slack)', max: 60 },
+  { wf: 'auto-approve.yml', name: '✅ Auto approve', max: 45 }
+];
+var AR_BOT_EVERY = 15 * 60000;
+// at = last check (ms), err = check failed (network / API limit: says nothing about the bots), bots = {wf: arBotSum}.
+var arBot = { at: 0, busy: false, err: '', bots: {} };
+function arBotRepo(){ return (typeof CLOUD_CONFIG !== 'undefined' ? CLOUD_CONFIG.owner + '/' + CLOUD_CONFIG.repo : 'hoduytinh/marvell_pes'); }
+function arBotUrl(wf){ return 'https://github.com/' + arBotRepo() + '/actions' + (wf ? '/workflows/' + wf : ''); }
+// Runs (newest first) → {last: start of the latest run, done: latest finished run {ts, ok, c, url}, fails: failed runs in a row}.
+// Cancelled / skipped runs (superseded in the concurrency queue) are ignored.
+function arBotSum(runs){
+  var done = null, fails = 0, stop = false;
+  runs.forEach(function(r){
+    if(stop || r.status !== 'completed' || r.conclusion === 'cancelled' || r.conclusion === 'skipped') return;
+    var ok = r.conclusion === 'success' || r.conclusion === 'neutral';
+    if(!done) done = { ts: Date.parse(r.updated_at), ok: ok, c: r.conclusion, url: r.html_url };
+    if(ok) stop = true; else fails++;
+  });
+  return { last: runs[0] ? Date.parse(runs[0].created_at) : 0, run: runs[0] ? runs[0].status !== 'completed' : false, done: done, fails: fails };
+}
+function arBotIssue(b){
+  var s = arBot.bots[b.wf];
+  if(!s) return '';
+  if(!s.last || Date.now() - s.last > b.max * 60000)
+    return arL('không chạy', 'not running') + (s.last ? ' ' + arL('từ ', 'since ') + arAgo(s.last) : '');
+  if(s.done && !s.done.ok) return arL('lần chạy gần nhất bị lỗi', 'latest run failed') + (s.fails > 1 ? ' (' + s.fails + arL(' lần liên tiếp)', ' in a row)') : '');
+  return '';
+}
+function arBotIssues(){
+  return AR_BOTS.map(function(b){ return { b: b, msg: arBotIssue(b) }; }).filter(function(x){ return x.msg; });
+}
+// "HH:MM (n phút trước)" in Vietnam time (+ the date when not today).
+function arAgo(ts){
+  var m = Math.max(0, Math.round((Date.now() - ts) / 60000)), d = arVn(ts).toISOString().slice(0, 10);
+  return (d === arToday() ? '' : arFmtDate(d) + ' ') + arHHMM(ts) + ' (' +
+    (m < 60 ? m + arL(' phút trước', ' min ago') : m < 2880 ? Math.round(m / 60) + arL(' giờ trước', ' h ago') : Math.round(m / 1440) + arL(' ngày trước', ' days ago')) + ')';
+}
+// Reads the recent runs of each bot (PAT if this browser has one: higher API limit; a rejected PAT → retried without).
+function arBotCheck(force){
+  if(arBot.busy || !arCan() || (!force && Date.now() - arBot.at < AR_BOT_EVERY - 5000)) return;
+  arBot.busy = true;
+  var pat = typeof CloudSync !== 'undefined' && CloudSync.pat;
+  var get = function(wf, auth){
+    var h = { Accept: 'application/vnd.github+json' };
+    if(auth) h.Authorization = 'Bearer ' + pat;
+    return fetch('https://api.github.com/repos/' + arBotRepo() + '/actions/workflows/' + wf + '/runs?per_page=10&exclude_pull_requests=true',
+      { headers: h, cache: 'no-store' }).then(function(r){
+      if(r.status === 401 && auth) return get(wf, false);
+      if(r.status === 403 || r.status === 429) throw new Error(arL('GitHub API tạm hết lượt gọi', 'GitHub API rate limit'));
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  };
+  Promise.all(AR_BOTS.map(function(b){ return get(b.wf, !!pat); })).then(function(all){
+    var bots = {};
+    all.forEach(function(j, i){ bots[AR_BOTS[i].wf] = arBotSum((j && j.workflow_runs) || []); });
+    arBot.bots = bots;
+    arBot.err = '';
+  }, function(e){ arBot.err = String(e && e.message || e); }).then(function(){
+    arBot.at = Date.now();
+    arBot.busy = false;
+    // New problem → one toast (same problem not repeated this session).
+    var bad = arBotIssues(), sig = bad.map(function(x){ return x.b.wf + ':' + x.msg.replace(/\(.*\)/, ''); }).join('|');
+    var seen = ''; try { seen = sessionStorage.getItem('pesArBotWarn') || ''; } catch(e){}
+    if(sig && sig !== seen) toast('⚠️ ' + bad.map(function(x){ return x.b.name + ': ' + x.msg; }).join(' · ') + arL(' → xem trang 🤖 Auto', ' → see the 🤖 Auto page'));
+    try { sessionStorage.setItem('pesArBotWarn', sig); } catch(e){}
+    arRender();
+  });
+}
+function arBotHtml(){
+  var rows = AR_BOTS.map(function(b){
+    var s = arBot.bots[b.wf], msg = arBotIssue(b), st;
+    if(!s) st = arBot.err ? '❔' : '⏳ …';
+    else st = (msg ? '<b class="ar-bot-bad">⚠️ ' + escapeHtml(msg) + '</b> · ' : '✅ ') +
+      (s.run ? arL('đang chạy', 'running') : s.last ? arL('chạy lúc ', 'ran at ') + arAgo(s.last) : arL('chưa chạy lần nào', 'never ran')) +
+      (s.done && !s.done.ok ? ' · <a href="' + escapeHtml(s.done.url) + '" target="_blank" rel="noopener">' + arL('xem log lỗi', 'see the error log') + ' ↗</a>' : '');
+    return '<div><a href="' + escapeHtml(arBotUrl(b.wf)) + '" target="_blank" rel="noopener"' + arTip('Lịch sử chạy trên GitHub Actions', 'Run history on GitHub Actions') + '>' +
+      escapeHtml(b.name) + '</a>: ' + st + '</div>';
+  }).join('');
+  return '<div class="ar-status ar-bot' + (arBotIssues().length ? ' ar-bot-warn' : '') + '">' +
+    '<div class="ar-bot-head">🩺 ' + arL('Tình trạng bot', 'Bot health') +
+      (arBot.at ? ' <small class="muted">· ' + arL('kiểm tra lúc ', 'checked at ') + arHHMM(arBot.at) + '</small>' : '') +
+      ' <button type="button" class="ghost" data-ar-bot-chk' + (arBot.busy ? ' disabled' : '') + arTip('Kiểm tra lại ngay', 'Check again now') + '>🔄</button></div>' +
+    rows + (arBot.err ? '<div class="muted">⚠️ ' + arL('Không kiểm tra được: ', 'Check failed: ') + escapeHtml(arBot.err) + '</div>' : '') + '</div>';
 }
 
 function arStatusHtml(cfg){
@@ -505,7 +563,7 @@ function arStatusHtml(cfg){
     s = '✅ ' + arL('Hôm nay đã tự động gửi.', 'Auto-sent today.');
   else if(d.st === 'none' || d.st === 'denied')
     s = arAnyRemOn() ? '⏳ ' + arL('Hôm nay chưa gửi — bot GitHub sẽ gửi sau ', 'Not sent today — the GitHub bot posts after ') + cfg.time +
-        arL(' (kiểm tra mỗi 30 phút); dự phòng: người đăng nhập mở web sau ', ' (checks every 30 minutes); fallback: a logged-in visitor after ') + arAddMin(cfg.time, AR_BOT_GRACE)
+        arL(' (chỉ bot gửi, trình duyệt không tự gửi)', ' (only the bot posts, browsers never do)')
       : '⏸️ ' + arL('Nhắc tự động đang tắt ở mọi giải', 'Daily reminders are off for every season');
   else if(d.st === 'err') s = '⚠️ ' + arL('Không đọc được trạng thái hôm nay (mạng).', 'Cannot read today\'s status (network).');
   else s = '⏳ …';
@@ -624,6 +682,7 @@ function arBodyHtml(){
   // Tab bar = the Dashboard's sticky .view-tabs (stays under the header while scrolling).
   var head = typeof apTabsHtml === 'function' ? apTabsHtml()
     : '<div class="view-tabs sp-tabs"><button type="button" class="view-tab sp-back" data-ar-back>← ' + arL('Về mùa giải', 'Back to season') + '</button></div>';
+  head += arBotHtml();
   if(tab === 'set') return head + arSetTabHtml(cfg);
   if(tab !== 'remind') return head + apBodyHtml();
   var n = arJobs().length, se = arSetEdit, sdis = se ? '' : ' disabled';
@@ -688,6 +747,7 @@ function arClick(e){
   var t = e.target;
   if(t.closest('[data-ar-back]')){ closeAutoPage(); window.scrollTo(0, 0); return; }
   if(!arCan()) return;
+  if(t.closest('[data-ar-bot-chk]')){ arBotCheck(true); arRender(); return; }
   // Season header: open / collapse (kept while the page stays open).
   var sm = t.closest('summary.ar-sname');
   if(sm){
@@ -731,7 +791,6 @@ function arClick(e){
     saveAll();
     toast('🔔 ' + sn + ': ' + (on ? 'ON' : 'OFF'));
     arRender();
-    if(on){ arFfDay = ''; setTimeout(arTick, 500); }
     return;
   }
   var hb = t.closest('[data-ar-hook-edit],[data-ar-hook-cancel],[data-ar-hook-save]');
@@ -956,6 +1015,7 @@ function openAutoRemind(){
   arRender();
   window.scrollTo(0, 0);
   arLoadDay();
+  arBotCheck(Date.now() - arBot.at > 60000);
 }
 // noSync: the caller refreshes the season UI itself (seasonSel change → refreshAll).
 function closeAutoPage(noSync){
@@ -973,7 +1033,7 @@ document.addEventListener('click', function(e){
   openAutoRemind();
 });
 
-// Button label on load / after cloud pulls; daily check 20 s after load, then every minute.
+// Button label on load / after cloud pulls; bot health 20 s after load (once logged in), then every AR_BOT_EVERY.
 setTimeout(arSyncBtn, 0);
 setInterval(arSyncBtn, 30000);
-setTimeout(function(){ arTick(); setInterval(arTick, 60000); }, 20000);
+setTimeout(function(){ arBotCheck(); setInterval(function(){ if(!document.hidden) arBotCheck(); }, 60000); }, 20000);

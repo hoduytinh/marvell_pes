@@ -663,6 +663,11 @@ button.rs-auto.on{border-color:#22c55e;color:#22c55e;background:rgba(34,197,94,.
 /* 🔔 Auto Remind (features/auto-remind.js) */
 #btnAutoRemind.ar-on{border-color:#22c55e;color:#22c55e}
 #btnAutoRemind.ar-off{border-color:#ef4444;color:#ef4444}
+#btnAutoRemind.ar-bad{border-color:#f59e0b;color:#f59e0b;background:rgba(245,158,11,.14)}
+.ar-bot-head{display:flex;align-items:center;gap:6px;font-weight:700}
+.ar-bot-head button{margin-left:auto;padding:2px 8px;min-height:0}
+.ar-bot.ar-bot-warn{border-color:#f59e0b;background:rgba(245,158,11,.10)}
+.ar-bot-bad{color:#f59e0b}
 /* 🤖 Auto page (features/auto-remind.js openAutoRemind): its own page like the Dashboard */
 body.page-auto main.container:not(.auto-page){display:none!important}
 .auto-title{display:none}

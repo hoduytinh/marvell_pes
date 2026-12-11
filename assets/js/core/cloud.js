@@ -466,7 +466,8 @@
         self._pulling = true;
         return self._fetchRemote()
           .then(function(remote) {
-            if(!remote || !remote.text) return false;
+            if(remote && !remote.text) return true; // same commit as ours
+            if(!remote) return false;
             if(self.pushInProgress) return false;
             if(self._mergeRemote(state, remote)) self.schedulePush(state);
             else self.setStatus('synced');
