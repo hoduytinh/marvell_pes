@@ -21404,7 +21404,7 @@
       },
       "autoPost": {
         "every": 7,
-        "per": 2,
+        "per": 1,
         "time": "09:00",
         "on": true,
         "fmt": "img"
