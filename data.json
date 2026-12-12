@@ -22870,7 +22870,10 @@
             "at": 1796799624586,
             "by": "admin"
           },
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796799624353869"
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1796799624353869",
+          "sent": {
+            "normal": "2026-12-09|2026-12-12"
+          }
         },
         "V12": {
           "img": {
@@ -28920,7 +28923,7 @@
     },
     "md": 10,
     "on": true,
-    "last": "2026-12-11",
+    "last": "2026-12-12",
     "post": {
       "lang": "en",
       "theme": "white"
