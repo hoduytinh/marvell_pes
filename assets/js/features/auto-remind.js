@@ -450,8 +450,8 @@ function arForfeit(){
 function arSyncBtn(){
   var b = document.getElementById('btnAutoRemind');
   if(!b) return;
-  // ON = any season's daily reminders / auto post / PesNews.
-  var on = arAnyRemOn() || Object.keys((typeof state !== 'undefined' && state && state.seasons) || {}).some(function(id){
+  // ON = any season's daily reminders / auto post / PesNews, or PesNews into the Weekly thread.
+  var on = arAnyRemOn() || !!(typeof state !== 'undefined' && state && state.autoRemind && state.autoRemind.wkNews && state.autoRemind.wkNews.on) || Object.keys((typeof state !== 'undefined' && state && state.seasons) || {}).some(function(id){
     var s = state.seasons[id] || {};
     return !!((s.autoPost && s.autoPost.on) || (s.autoNews && s.autoNews.on));
   });

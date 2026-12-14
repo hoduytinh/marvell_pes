@@ -668,6 +668,7 @@ button.rs-auto.on{border-color:#22c55e;color:#22c55e;background:rgba(34,197,94,.
 .ar-bot-head button{margin-left:auto;padding:2px 8px;min-height:0}
 .ar-bot.ar-bot-warn{border-color:#f59e0b;background:rgba(245,158,11,.10)}
 .ar-bot-bad{color:#f59e0b}
+.ap-wk-h{margin:16px 0 6px}
 /* 🤖 Auto page (features/auto-remind.js openAutoRemind): its own page like the Dashboard */
 body.page-auto main.container:not(.auto-page){display:none!important}
 .auto-title{display:none}

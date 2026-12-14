@@ -23,6 +23,9 @@
 // - Bot only: state.autoRemind.newsLog = {day, s: {sid: {p: posts done today, h: [hashes of today's news]}}};
 //   all posts done → nothing more that day. No round in progress with a thread link → nothing is posted but the
 //   post still counts. Nothing on Saturday / Sunday. 📣 posts one batch by hand (webhook, not counted).
+// - 🗞️ PesNews → Weekly thread: state.autoRemind.wkNews = {on, n, k, link}: the same posts (window, slots, no weekend) into
+//   the thread of the LATEST PesNews Weekly (newest wkLog record with a Slack link), or into `link` when an admin typed
+//   one. Each post draws its news from one random season of the Weekly (awSids). Progress: newsLog.s[AP_WK].
 
 var arTab = 'remind';
 // Drafts while ✏️ editing (re-renders keep them): round days 'sid|round' → 'YYYY-MM-DD', season settings sid → {every, time},
@@ -575,7 +578,7 @@ function apNewsLog(sid){
 function apNewsThreads(sid){ return arRounds(sid).filter(function(x){ return x.live && x.ts; }); }
 // Posts due now: {n news per post, k posts, log} or null (OFF, outside the window (+1 h for the hourly bot), all done).
 function apNewsDue(sid){
-  var c = apNewsCfg(state.seasons[sid]), w = apNewsWin(), now = arHHMM();
+  var c = sid === AP_WK ? apWkCfg() : apNewsCfg(state.seasons[sid]), w = apNewsWin(), now = arHHMM();
   if(!c.on || apWeekend(arToday()) || now < w.from || now > arAddMin(w.to, 60)) return null;
   var L = apNewsLog(sid), due = apNewsSlots(sid, arToday(), c).slice(L.p).filter(function(x){ return x.t <= now; });
   return due.length ? { n: c.n, k: due.length, log: L } : null;
@@ -601,6 +604,34 @@ function apNewsMsg(s, items){
   var lines = ['📰 *PesNews* · 🏆 *' + arSlackEsc(s.name || '') + '*'];
   items.forEach(function(it){ lines.push('', '• ' + (tags[it.tag] ? '_' + arSlackEsc(tags[it.tag]) + '_ — ' : '') + it.text); });
   return { text: lines.join('\n'), blocks: apBlocks(lines) };
+}
+
+// ---------- 📰 PesNews → 🗞️ Weekly thread ----------
+var AP_WK = '~wk', apWkEdit = null;
+function apWkCfg(){
+  var c = ((typeof state !== 'undefined' && state && state.autoRemind) || {}).wkNews || {};
+  return { on: c.on === true, n: Math.min(10, Math.max(1, arNum(c.n, 3))), k: Math.min(10, Math.max(1, arNum(c.k, 1))),
+    link: arThreadTs(c.link) ? String(c.link).trim() : '' };
+}
+// Where the posts go → {ts, url, src 'manual' | 'auto', rec (Weekly record when auto), round (label)} or null (no link).
+function apWkTarget(c){
+  c = c || apWkCfg();
+  if(c.link) return { ts: arThreadTs(c.link), url: c.link, src: 'manual', round: arL('Link tay', 'Manual link') };
+  var recs = typeof awLog === 'function' ? awLog().filter(function(r){ return arThreadTs(r.slack); }) : [], r = recs[recs.length - 1];
+  return r ? { ts: arThreadTs(r.slack), url: String(r.slack).trim(), src: 'auto', rec: r, round: 'Weekly #' + r.no } : null;
+}
+function apWkSids(){
+  return typeof awSids === 'function' && typeof awCfg === 'function' ? awSids(awCfg()) : (typeof amSeasonIds === 'function' ? amSeasonIds() : []);
+}
+// n news of one random season of the Weekly (first in random order that has news) → {sid, s, items} or null.
+function apWkPick(n, used){
+  var ids = apWkSids().slice();
+  for(var i = ids.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
+  for(var k = 0; k < ids.length; k++){
+    var s = state.seasons[ids[k]], items = s ? apNewsItems(s, n, used) : [];
+    if(items.length) return { sid: ids[k], s: s, items: items };
+  }
+  return null;
 }
 
 function apFind(sid, rd){ return apPlan(sid).filter(function(x){ return x.round === rd; })[0] || null; }
@@ -781,7 +812,36 @@ function apNewsBody(){
       '<span class="ar-setact">' + apBtns(!!w, '', 'win') + '</span>' + apNewsPromptHtml(w, wdis) + '</div>' +
     (rows ? '<div class="ar-scroll"><table class="ar-table"><thead><tr><th>' + arL('Giải', 'Season') + '</th><th>Auto</th><th>' + arL('Tin/lượt', 'News/post') + '</th><th>' +
       arL('Lượt/ngày', 'Posts/day') + '</th><th>' + arL('Thread đang đá', 'Live threads') + '</th><th>' + arL('Hôm nay ', 'Today ') + apDm(today) + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-      : '<div class="muted">' + arL('Không có giải đang mở.', 'No open season.') + '</div>');
+      : '<div class="muted">' + arL('Không có giải đang mở.', 'No open season.') + '</div>') + apWkHtml();
+}
+
+// 🗞️ PesNews into the Weekly thread: ON / OFF, news per post, posts per day, thread link (empty = latest Weekly).
+function apWkHtml(){
+  var c = apWkCfg(), ed = apWkEdit, dis = ed ? '' : ' disabled', today = arToday(), tg = apWkTarget(c), L = apNewsLog(AP_WK);
+  var slots = apNewsSlots(AP_WK, today, c), a = ' data-ap-sid="' + AP_WK + '"', wkend = apWeekend(today);
+  var plan = !c.on ? '' : wkend ? '🛌 ' + arL('Cuối tuần: không post', 'Weekend: no post') : slots.map(function(x, i){ return (i < L.p ? '✅ ' : '⏳ ') + x.t; }).join(' · ') +
+    (L.p >= slots.length ? ' <span class="ar-lv ar-lv-normal">' + arL('Đủ', 'Done') + '</span>' : '');
+  var where = tg ? (tg.src === 'manual' ? '<span class="ar-lv ar-lv-high">✍️ ' + arL('Link tay', 'Manual link') + '</span>'
+      : '<span class="ar-lv ar-lv-normal">🔄 ' + arL('Tự động: Weekly số ', 'Auto: Weekly No. ') + escapeHtml(String(tg.rec.no)) + ' (' + apDm(tg.rec.day || apVnDay(tg.rec.at)) + ')</span>') +
+      ' <a href="' + escapeHtml(tg.url) + '" target="_blank" rel="noopener">💬 Slack ↗</a>'
+    : '<span class="ar-lv ar-lv-high"' + arTip('Dán link Slack của số Weekly ở tab 🗞️ Weekly, hoặc nhập link tay ở đây. Không có link → các lượt không post thật nhưng vẫn được tính.',
+        'Paste the Weekly edition\'s Slack link in the 🗞️ Weekly tab, or type a link here. No link → posts are not really sent but still counted.') + '>⚠️ ' +
+      arL('Chưa có link Slack của Weekly nào', 'No Weekly Slack link yet') + '</span>';
+  return '<h4 class="ap-wk-h">🗞️ ' + arL('PesNews vào thread Weekly', 'PesNews into the Weekly thread') + '</h4>' +
+    '<div class="ar-grid ar-setbox' + (ed ? ' ar-editing' : '') + '">' +
+      apSwitch(c.on, 'data-apwk-toggle', arL('Tự động: BẬT', 'Auto: ON'), arL('Tự động: TẮT', 'Auto: OFF')) +
+      '<label>' + arL('Tin/lượt', 'News/post') + ' <input type="number" min="1" max="10" class="ar-num" data-apwk-f="n" data-ar-key="wk|n"' + dis + ' value="' + escapeHtml(ed ? ed.n : c.n + '') + '"></label>' +
+      '<label>' + arL('Lượt/ngày', 'Posts/day') + ' <input type="number" min="1" max="10" class="ar-num" data-apwk-f="k" data-ar-key="wk|k"' + dis + ' value="' + escapeHtml(ed ? ed.k : c.k + '') + '"></label>' +
+      '<label class="ar-wide"' + arTip('Trống = tự lấy link Slack của số Weekly mới nhất (tab 🗞️ Weekly). Nhập link (Slack → tin nhắn → ⋮ → Copy link) → luôn post vào thread đó.',
+          'Empty = the Slack link of the latest Weekly edition (🗞️ Weekly tab). A link (Slack → the message → ⋮ → Copy link) → always posted into that thread.') + '>' +
+        arL('Link thread', 'Thread link') + ' <input type="url" class="ar-hook" data-apwk-f="link" data-ar-key="wk|link"' + dis +
+        ' placeholder="' + escapeHtml(arL('(trống = tự lấy Weekly mới nhất)', '(empty = latest Weekly)')) + '" value="' + escapeHtml(ed ? ed.link : c.link) + '"></label>' +
+      '<div class="ar-wide">→ ' + where + (plan ? ' · ' + arL('Hôm nay ', 'Today ') + apDm(today) + ': ' + plan : '') + '</div>' +
+      '<span class="ar-setact">' + apBtns(!!ed, '', 'wk') + (ed ? '' :
+        '<button type="button" class="ghost" data-apn-send' + a + arTip('Xem trước 1 lượt tin (không post)', 'Preview one batch (no post)') + '>👁️</button>' +
+        '<button type="button" class="ghost" data-apn-send' + a + (tg && !wkend ? '' : ' disabled') +
+          arTip('Dựng 1 lượt tin, xem trước rồi post vào thread Weekly (không tính vào lượt tự động)', 'Build one batch, preview it, then post it into the Weekly thread (not counted as an auto post)') + '>📣</button>') +
+      '</span></div>';
 }
 
 // 🤖 Prompt of the AI PesNews writer (auto-ai.js aiNews; empty = the default shown as placeholder).
@@ -879,6 +939,37 @@ function apSaveWin(){
   toast('💾 ' + arL('Đã lưu', 'Saved'));
   return true;
 }
+function apSaveWk(){
+  var d = apWkEdit;
+  if(!d) return true;
+  var c = apWkCfg(), n = parseInt(d.n, 10), k = parseInt(d.k, 10), link = String(d.link || '').trim();
+  if(!(n >= 1 && n <= 10) || !(k >= 1 && k <= 10)){ alert(arL('Tin/lượt và Lượt/ngày: số nguyên 1-10.', 'News/post and Posts/day: whole numbers 1-10.')); return false; }
+  if(link && !arThreadTs(link)){ alert(arL('Link thread phải có dạng https://….slack.com/archives/C…/p…', 'Thread link must look like https://….slack.com/archives/C…/p…')); return false; }
+  if(n === c.n && k === c.k && link === c.link){ apWkEdit = null; return true; }
+  var lk = function(v){ return v || arL('(tự động: Weekly mới nhất)', '(auto: latest Weekly)'); };
+  if(!confirm(arL('Lưu PesNews vào thread Weekly?', 'Save PesNews into the Weekly thread?') + '\n\n' +
+    (n !== c.n ? '• ' + arL('Tin mỗi lượt post', 'News per post') + ': ' + c.n + '  →  ' + n + '\n' : '') +
+    (k !== c.k ? '• ' + arL('Lượt post mỗi ngày', 'Posts per day') + ': ' + c.k + '  →  ' + k + '\n' : '') +
+    (link !== c.link ? '• ' + arL('Link thread', 'Thread link') + ': ' + lk(c.link) + '  →  ' + lk(link) + '\n' : ''))) return false;
+  var r = state.autoRemind || (state.autoRemind = {});
+  r.wkNews = Object.assign({}, r.wkNews, { n: n, k: k, link: link });
+  saveAll();
+  apWkEdit = null;
+  toast('💾 ' + arL('Đã lưu', 'Saved'));
+  return true;
+}
+function apWkToggle(){
+  var c = apWkCfg(), on = !c.on, tg = apWkTarget(c), w = apNewsWin();
+  if(!confirm(on
+    ? arL('BẬT PesNews tự động vào thread Weekly?', 'Turn ON auto PesNews into the Weekly thread?') + '\n\n' + c.k + arL(' lượt post/ngày × ', ' post(s)/day × ') + c.n +
+      arL(' tin, trong khung ', ' news, within ') + w.from + '-' + w.to + arL(' (không post thứ 7 / CN).', ' (no post on Saturday / Sunday).') + '\n→ ' +
+      (tg ? tg.round + ': ' + tg.url : '⚠️ ' + arL('Chưa có link Slack của Weekly → các lượt không post thật nhưng vẫn được tính.', 'No Weekly Slack link → posts are not really sent but still counted.'))
+    : arL('TẮT PesNews tự động vào thread Weekly?', 'Turn OFF auto PesNews into the Weekly thread?'))) return;
+  var r = state.autoRemind || (state.autoRemind = {});
+  r.wkNews = Object.assign({}, r.wkNews, { on: on });
+  saveAll();
+  toast('🗞️ PesNews → Weekly: ' + (on ? 'ON' : 'OFF'));
+}
 function apSaveLang(){
   var lg = apLangEdit === 'en' ? 'en' : 'vi', lg0 = apLang('post');
   if(lg === lg0){ apLangEdit = null; return true; }
@@ -917,11 +1008,18 @@ function apMdHtml(t){
     .replace(/\n/g, '<br>');
 }
 function apSendNews(sid){
-  var s = state.seasons[sid];
-  if(!s || apNewsBusy) return;
-  var c = apNewsCfg(s), en = apLang('news') === 'en', d = apNewsDlg(), title = 'PesNews · ' + escapeHtml(s.name || sid);
-  var items = apNewsIn(en, function(){ return apNewsItems(s, c.n, apNewsLog(sid).h); });
-  if(!items.length){ d.innerHTML = apNewsHead(title) + '<div class="ar-help">⚠️ ' + arL('Giải này chưa có tin PesNews nào.', 'This season has no PesNews yet.') + '</div>'; return; }
+  var wk = sid === AP_WK, s = wk ? null : state.seasons[sid];
+  if((!wk && !s) || apNewsBusy) return;
+  var c = wk ? apWkCfg() : apNewsCfg(s), en = apLang('news') === 'en', d = apNewsDlg();
+  var items = apNewsIn(en, function(){
+    if(!wk) return apNewsItems(s, c.n, apNewsLog(sid).h);
+    var p = apWkPick(c.n, apNewsLog(sid).h);
+    if(p) s = p.s;
+    return p ? p.items : [];
+  });
+  var title = wk ? 'PesNews → 🗞️ Weekly' + (s ? ' · ' + escapeHtml(s.name || '') : '') : 'PesNews · ' + escapeHtml(s.name || sid);
+  if(!items.length){ d.innerHTML = apNewsHead(title) + '<div class="ar-help">⚠️ ' + (wk ? arL('Các giải của Weekly chưa có tin PesNews nào.', 'The Weekly\'s seasons have no PesNews yet.')
+    : arL('Giải này chưa có tin PesNews nào.', 'This season has no PesNews yet.')) + '</div>'; return; }
   var useAi = typeof aiNews === 'function' && aiCfg().news === 'ai';
   apNewsBusy = true;
   d.innerHTML = apNewsHead(title) + '<div class="aw-wait">⏳ ' + arL('Đang dựng tin…', 'Building the news…') + (useAi ? ' 🤖 ' + arL('(AI đang viết)', '(AI writing)') : '') + '</div>';
@@ -929,10 +1027,11 @@ function apSendNews(sid){
     apNewsBusy = false;
     if(!d.open) return;
     var m = apNewsIn(en, function(){ return apNewsMsg(s, o.items); });
-    var th = apNewsThreads(sid), hook = !!arCfg().hook, wk = apWeekend(arToday());
+    var tg = wk ? apWkTarget(c) : null, th = wk ? (tg ? [tg] : []) : apNewsThreads(sid), hook = !!arCfg().hook, wkend = apWeekend(arToday());
     var why = !hook ? arL('Chưa có Slack webhook (tab ⚙️ Setting)', 'No Slack webhook (⚙️ Setting tab)')
-      : !th.length ? arL('Không có vòng đang đá nào có link thread', 'No round in progress has a thread link')
-      : wk ? arL('Thứ 7 / Chủ nhật: không post PesNews', 'Saturday / Sunday: no PesNews') : '';
+      : !th.length ? (wk ? arL('Chưa có link Slack của Weekly (tab 🗞️ Weekly) hoặc link tay', 'No Weekly Slack link (🗞️ Weekly tab) or manual link')
+        : arL('Không có vòng đang đá nào có link thread', 'No round in progress has a thread link'))
+      : wkend ? arL('Thứ 7 / Chủ nhật: không post PesNews', 'Saturday / Sunday: no PesNews') : '';
     var pick = th[Math.floor(Math.random() * th.length)];
     apNewsCur = { sid: sid, m: m, n: o.items.length, ai: o.ai, th: th };
     d.innerHTML = apNewsHead(title,
@@ -1027,6 +1126,10 @@ function apClick(e){
       if(act === 'edit'){ var w = apNewsWin(); apWinEdit = { from: w.from, to: w.to, lang: apLang('news'), prompt: typeof aiNewsPrompt === 'function' ? aiNewsPrompt() : '' }; }
       else if(act === 'cancel') apWinEdit = null;
       else if(!apSaveWin()) return true;
+    } else if(what === 'wk'){
+      if(act === 'edit'){ var wc = apWkCfg(); apWkEdit = { n: wc.n + '', k: wc.k + '', link: wc.link }; }
+      else if(act === 'cancel') apWkEdit = null;
+      else if(!apSaveWk()) return true;
     } else if(what === 'plang'){
       if(act === 'edit') apLangEdit = apLang('post');
       else if(act === 'cancel') apLangEdit = null;
@@ -1037,6 +1140,7 @@ function apClick(e){
   }
   if(t.closest('[data-ap-toggle]')){ apPostToggle(sid); arRender(); return true; }
   if(t.closest('[data-apn-toggle]')){ apNewsToggle(sid); arRender(); return true; }
+  if(t.closest('[data-apwk-toggle]')){ apWkToggle(); arRender(); return true; }
   if(t.closest('[data-apn-send]')){ apSendNews(sid); return true; }
   if(t.closest('[data-ap-imgexp]')){ apImgExport(); return true; }
   if(t.closest('[data-ap-img]')){ apImgShow(apFind(sid, rd)); return true; }
@@ -1053,6 +1157,8 @@ function apInput(e){
   if(f){ if(apSetEdit[sid]) apSetEdit[sid][f] = t.value; return true; }
   f = t.getAttribute('data-apn-f');
   if(f){ if(apNewsEdit[sid]) apNewsEdit[sid][f] = t.value; return true; }
+  f = t.getAttribute('data-apwk-f');
+  if(f){ if(apWkEdit) apWkEdit[f] = t.value; return true; }
   f = t.getAttribute('data-apw-f');
   if(f){
     if(apWinEdit) apWinEdit[f] = t.value;
@@ -1074,4 +1180,4 @@ function apInput(e){
   }
   return false;
 }
-function apReset(){ apEdit = {}; apSetEdit = {}; apNewsEdit = {}; apWinEdit = null; apLangEdit = null; if(typeof awReset === 'function') awReset(); }
+function apReset(){ apEdit = {}; apSetEdit = {}; apNewsEdit = {}; apWinEdit = null; apLangEdit = null; apWkEdit = null; if(typeof awReset === 'function') awReset(); }

@@ -13,6 +13,7 @@
 //         Firebase rule the lock is state.autoRemind.last in the data file.
 //   3. 📰 PesNews (seasons with auto news ON): each post time due now (apNewsDue) → n random headlines into the thread
 //      of a random round in progress; no such thread → not posted but counted. Progress in state.autoRemind.newsLog.
+//      + state.autoRemind.wkNews ON: the same into the thread of the latest Weekly (or the admin's link), newsLog.s['~wk'].
 //   4. 🗞️ PesNews Weekly (state.autoRemind.weekly ON): on the ticked days after the set time, once a day (awDue) →
 //      the front page is drawn by the app's own code in headless Chrome (CHROME_PATH or google-chrome), the JPEG is
 //      committed to PesNews_Weekly/ and posted to Slack (image block; text if the image fails). Record in autoRemind.wkLog.
@@ -233,22 +234,26 @@ async function autoNews(ctx, st, out, o){
   ctx.CR_EN = en;
   if(en) ctx.SN_TAGS = {}; // labels were built in Vietnamese at load time
   try {
-    for(const sid of ctx.amSeasonIds()){
-      const due = ctx.apNewsDue(sid), s = st.seasons[sid];
+    for(const sid of ctx.amSeasonIds().concat(ctx.AP_WK)){
+      // AP_WK = 🗞️ PesNews into the thread of the latest Weekly (or the admin's link); news from a random Weekly season.
+      const due = ctx.apNewsDue(sid), wk = sid === ctx.AP_WK, s = wk ? null : st.seasons[sid];
       if(!due) continue;
-      const th = ctx.apNewsThreads(sid), name = s.name || sid, L = { p: due.log.p, h: due.log.h.slice() };
+      const tg = wk ? ctx.apWkTarget() : null;
+      const th = wk ? (tg ? [tg] : []) : ctx.apNewsThreads(sid), name = wk ? '🗞️ Weekly' : s.name || sid, L = { p: due.log.p, h: due.log.h.slice() };
       let done = 0, sent = 0;
       if(!th.length){
-        // No round in progress with a thread link: nothing is posted, the due posts still count.
-        o.log((o.dry ? '(dry) ' : '') + '📰 ' + name + ': no round in progress with a thread link → ' + due.k + ' post(s) counted, not sent');
+        // No round in progress with a thread link (Weekly: no Slack link): nothing is posted, the due posts still count.
+        o.log((o.dry ? '(dry) ' : '') + '📰 ' + name + ': ' + (wk ? 'no Weekly Slack link' : 'no round in progress with a thread link') + ' → ' + due.k + ' post(s) counted, not sent');
         done = due.k;
       } else {
         const hook = ctx.arDec(ctx.arCfg().hook);
         for(let i = 0; i < due.k; i++){
-          const items0 = ctx.apNewsItems(s, due.n, L.h);
+          let ps = s, items0;
+          if(wk){ const p = ctx.apWkPick(due.n, L.h); ps = p && p.s; items0 = p ? p.items : []; }
+          else items0 = ctx.apNewsItems(s, due.n, L.h);
           if(!items0.length){ o.log('📰 ' + name + ': no news'); break; }
-          const w = await ctx.aiNews(s, items0, en), items = w.items;
-          const x = th[Math.floor(Math.random() * th.length)], m = ctx.apNewsMsg(s, items), label = name + ' · ' + x.round;
+          const w = await ctx.aiNews(ps, items0, en), items = w.items;
+          const x = th[Math.floor(Math.random() * th.length)], m = ctx.apNewsMsg(ps, items), label = name + ' · ' + x.round + (wk ? ' (' + (ps.name || '') + ')' : '');
           if(ctx.aiCfg().news === 'ai') o.log('📰 ' + label + ': ' + ctx.aiLabel(w.ai));
           if(o.dry){ o.log('(dry) 📰 ' + label + '\n' + m.text); L.h = L.h.concat(items.map(it => it.h)); continue; }
           try {
