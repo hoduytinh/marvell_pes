@@ -29117,6 +29117,74 @@
         "n": 28,
         "g": 91,
         "path": "PesNews_Weekly/2026-12-07_1542_N1.jpg"
+      },
+      "wmxmoqnkn": {
+        "id": "wmxmoqnkn",
+        "no": 2,
+        "at": 1797217249397,
+        "by": "auto",
+        "day": "2026-12-14",
+        "from": 1796632952221,
+        "to": 1797217237463,
+        "sids": [
+          "s87qc63r",
+          "s4fvc53z",
+          "scsml9z1"
+        ],
+        "secs": [
+          "star",
+          "form",
+          "match",
+          "next",
+          "bottom",
+          "rout",
+          "h2h",
+          "elo",
+          "move",
+          "draw",
+          "attack",
+          "upset"
+        ],
+        "title": "Truông gieo sầu cho Tùng Mai",
+        "img": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/PesNews_Weekly/2026-12-14_1000_N2.jpg",
+        "slack": "",
+        "rk": {
+          "s4fvc53z": [
+            7,
+            1,
+            6,
+            4,
+            5,
+            2,
+            8,
+            0,
+            3,
+            10,
+            9,
+            11
+          ],
+          "scsml9z1": [
+            2,
+            1,
+            13,
+            6,
+            8,
+            12,
+            9,
+            0,
+            3,
+            10,
+            4,
+            11,
+            5,
+            14,
+            7
+          ]
+        },
+        "n": 35,
+        "g": 101,
+        "path": "PesNews_Weekly/2026-12-14_1000_N2.jpg",
+        "ai": "gemini-3.5-flash-lite"
       }
     },
     "ai": {
