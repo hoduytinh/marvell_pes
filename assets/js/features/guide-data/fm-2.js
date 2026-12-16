@@ -130,10 +130,10 @@ GD_DATA.fm7 = {
 
 GD_DATA.fm8 = {
   icon: "🧠", num: 8, short: { vi: "Hiểu lầm", en: "Myths" },
-  title: { vi: "Những hiểu lầm phổ biến", en: "Common myths" },
+  title: { vi: "Những hiểu lầm thường gặp", en: "Common myths" },
   lead: { vi: "9 điều hay nghe nhưng không đúng.", en: "9 things you'll hear that aren't true." },
   secs: [
-    { num: "8", icon: "🧠", title: { vi: "Hiểu lầm và sự thật", en: "Myth and fact" }, blocks: [
+    { num: "8", icon: "🧠", title: { vi: "Hiểu lầm và thực tế", en: "Myth vs reality" }, blocks: [
       { t: "qa", myth: true, items: [
         { icon: "8️⃣", q: { vi: "Form 8 là đang phong độ tốt nhất.", en: "Form 8 means best form." }, a: { vi: "Form là độ ổn định. Mũi tên mới là phong độ trận đó.", en: "Form is consistency. The arrow is this match's form." } },
         { icon: "💯", q: { vi: "Top đẩy chỉ số vượt 99.", en: "Top pushes stats past 99." }, a: { vi: "Engine chặn ở 99.", en: "The engine caps at 99." } },
@@ -151,7 +151,7 @@ GD_DATA.fm8 = {
 
 GD_DATA.fm9 = {
   icon: "🔍", num: 9, short: { vi: "Chưa rõ", en: "Open questions" },
-  title: { vi: "Những điểm chưa rõ", en: "What is still unclear" },
+  title: { vi: "Những điểm chưa rõ", en: "Open questions" },
   lead: { vi: "Các câu hỏi chưa có nguồn chắc chắn cho PES 2021.", en: "Questions without a solid PES 2021 source yet." },
   secs: [
     { num: "9", icon: "🔍", title: { vi: "Cần kiểm chứng thêm", en: "Needs more testing" }, blocks: [
@@ -169,11 +169,11 @@ GD_DATA.fm9 = {
 };
 
 GD_DATA.fm10 = {
-  icon: "📚", num: null, short: { vi: "Nguồn", en: "Sources" },
+  icon: "📚", ref: true, short: { vi: "Nguồn", en: "Sources" },
   title: { vi: "Nguồn tham khảo", en: "Sources" },
   lead: { vi: "Xếp theo mức tin cậy.", en: "Grouped by reliability." },
   secs: [
-    { icon: "📚", title: { vi: "Nguồn", en: "Sources" }, blocks: [
+    { icon: "🔗", title: { vi: "Theo độ tin cậy", en: "By reliability" }, blocks: [
       { t: "links", groups: [
         { icon: "📘", title: { vi: "Chính thức hoặc gần chính thức", en: "Official or near-official" }, level: "hi", text: { vi: "Sách hướng dẫn Konami và wiki tổng hợp từ sách.", en: "Konami manuals and a wiki built from them." }, k: ["manual19", "manual17", "neoCond", "neoRole", "neoMyclub"] },
         { icon: "🔬", title: { vi: "Nghiên cứu engine", en: "Engine research" }, level: "hi", text: { vi: "Cụ thể nhất, nhưng một người làm và chưa được Konami xác nhận.", en: "Most concrete, but one person's work, not confirmed by Konami." }, k: ["aoba"] },

@@ -212,7 +212,7 @@ GD_DATA.st10 = {
   lead: { vi: "Hai thẻ thật từ pesdb và quy trình 6 bước để đọc nhanh mọi thẻ.", en: "Two real cards from pesdb and a 6-step routine for reading any card." },
   secs: [
     {
-      num: "10.1", icon: "�", title: "R. Lewandowski · CF 93",
+      num: "10.1", icon: "⚽", title: "R. Lewandowski · CF 93",
       blocks: [
         { t: "pcard", name: "R. Lewandowski", pos: "CF", ovr: 93, style: "Goal Poacher",
           meta: ["185 cm", "81 kg", { vi: "🦶 Chân phải", en: "🦶 Right foot" }],
@@ -298,9 +298,9 @@ GD_DATA.st11 = {
 };
 
 GD_DATA.st12 = {
-  icon: "📚", num: null,
+  icon: "📚", ref: true,
   short: { vi: "Nguồn", en: "Sources" },
-  title: { vi: "Nguồn tham khảo chỉ số", en: "Attribute sources" },
+  title: { vi: "Nguồn tham khảo", en: "Sources" },
   lead: { vi: "Mô tả chính thức, dữ liệu thẻ và hướng dẫn cộng đồng, xếp theo độ tin cậy.", en: "Official descriptions, card data and community guides, by reliability." },
   secs: [
     {

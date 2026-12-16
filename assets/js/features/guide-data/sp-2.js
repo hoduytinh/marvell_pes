@@ -1,4 +1,4 @@
-// Guide data: Set pieces tab (Parts 6–11, sources). Source: "Chiến thuật bóng chết PES 2021".
+// Guide data: Set pieces tab (parts 6–11, sources). Source: "Chiến thuật bóng cố định PES 2021".
 window.GD_DATA = window.GD_DATA || {};
 
 GD_DATA.sp6 = {
@@ -97,7 +97,7 @@ GD_DATA.sp8 = {
 
 GD_DATA.sp9 = {
   icon: "📒", num: 9, short: { vi: "Giáo án", en: "Routines" },
-  title: { vi: "Kết hợp thành giáo án bóng chết", en: "Building a set-piece playbook" },
+  title: { vi: "Kết hợp thành giáo án bóng cố định", en: "Building a set-piece playbook" },
   lead: { vi: "3–5 bài đã tập thuần thục: một bài chống zonal, một bài chống kèm người, một phương án phạt ngắn.", en: "3–5 well-drilled routines: one against zonal, one against man-marking, one short option." },
   secs: [
     { num: "9", icon: "📒", title: { vi: "Nguyên tắc", en: "Principle" }, blocks: [
@@ -136,7 +136,7 @@ GD_DATA.sp10 = {
   secs: [
     { num: "10", icon: "❌", title: { vi: "Lỗi và cách tránh", en: "Mistakes and fixes" }, blocks: [
       { t: "table", head: [{ vi: "Lỗi", en: "Mistake" }, { vi: "Hậu quả", en: "Result" }, { vi: "Cách tránh", en: "Fix" }], rows: [
-        [{ vi: "Dùng người đá phạt mặc định", en: "Using the default taker" }, { vi: "Bóng chệch, ra ngoài, dễ bị cản.", en: "Wayward, off target, easy to block." }, { vi: "{{Select|View}}, xem chỉ số bóng chết từng người.", en: "{{Select|View}}, check each player's set-piece stats." }],
+        [{ vi: "Dùng người đá phạt mặc định", en: "Using the default taker" }, { vi: "Bóng chệch, ra ngoài, dễ bị cản.", en: "Wayward, off target, easy to block." }, { vi: "{{Select|View}}, xem chỉ số bóng cố định từng người.", en: "{{Select|View}}, check each player's set-piece stats." }],
         [{ vi: "Chỉ đá một kiểu phạt góc", en: "One corner routine only" }, { vi: "Đối thủ học và phòng dễ.", en: "They learn and defend it." }, { vi: "Luân phiên cao, thấp, cong vào, cong ra, ngắn.", en: "Rotate high, low, in, out, short." }],
         [{ vi: "Đá phạt quá mạnh", en: "Too much power" }, { vi: "Bóng bay quá xà.", en: "Over the bar." }, { vi: "Lực theo khu vực (4.3), tập trong Training.", en: "Power by zone (4.3), practise in Training." }],
         [{ vi: "Dâng quá nhiều người khi đang dẫn", en: "Too many forward when leading" }, { vi: "Bị phản công mất bàn.", en: "Conceding on the counter." }, { vi: "Giữ ít nhất 2 người ở nhà; hạ Attack/Defence Level.", en: "Keep at least 2 back; lower the level." }],
@@ -153,10 +153,10 @@ GD_DATA.sp10 = {
 
 GD_DATA.sp11 = {
   icon: "🔍", num: 11, short: { vi: "Chưa rõ", en: "Open questions" },
-  title: { vi: "Những điểm chưa rõ cần tự kiểm tra", en: "Open points to test yourself" },
+  title: { vi: "Những điểm chưa rõ", en: "Open questions" },
   lead: { vi: "Nguồn chưa thống nhất hoặc chưa xác nhận cho PES 2021.", en: "Sources disagree or aren't confirmed for PES 2021." },
   secs: [
-    { num: "11", icon: "🔍", title: { vi: "Cần kiểm chứng", en: "Needs testing" }, blocks: [
+    { num: "11", icon: "🔍", title: { vi: "Cần kiểm chứng thêm", en: "Needs more testing" }, blocks: [
       { t: "list", items: [
         { icon: "🎥", text: { vi: "Hướng D-pad có thể đổi theo góc camera (Konami ghi chú).", en: "D-pad directions may change with the camera angle (Konami note)." } },
         { icon: "🏃", text: { vi: "Các kiểu phạt góc ngắn và đá phạt (Dash, Far Target, Dash and Hold, Target Man) không có mô tả chi tiết; trong bài suy ra từ tên và nguồn PES 2017.", en: "Short-corner and free-kick routines (Dash, Far Target, Dash and Hold, Target Man) have no detailed description; inferred from names and PES 2017 sources." } },
@@ -175,11 +175,11 @@ GD_DATA.sp11 = {
 };
 
 GD_DATA.sp12 = {
-  icon: "📚", num: null, short: { vi: "Nguồn", en: "Sources" },
+  icon: "📚", ref: true, short: { vi: "Nguồn", en: "Sources" },
   title: { vi: "Nguồn tham khảo", en: "Sources" },
   lead: { vi: "Xếp theo mức tin cậy.", en: "Grouped by reliability." },
   secs: [
-    { icon: "📚", title: { vi: "Nguồn", en: "Sources" }, blocks: [
+    { icon: "🔗", title: { vi: "Theo độ tin cậy", en: "By reliability" }, blocks: [
       { t: "links", groups: [
         { icon: "📘", title: { vi: "Chính thức hoặc gần chính thức", en: "Official or near-official" }, level: "hi", text: { vi: "Sách Konami (phạt góc, đá phạt, phạt đền, hàng rào; 4 thường / 4 ngắn / 3 phòng ngự) và danh sách phím PES 2021.", en: "Konami manuals (corners, free kicks, penalties, wall; 4 normal / 4 short / 3 defensive) and PES 2021 key lists." }, k: ["konSet", "konSet18", "fifCtl", "mgwSet", "rs101"] },
         { icon: "🎓", title: { vi: "Hướng dẫn cộng đồng", en: "Community guides" }, level: "mid", text: { vi: "Nhiều bài cho PES cũ hoặc eFootball.", en: "Many are for older PES or eFootball." }, k: ["pmCorner", "pmCornerOld", "pmCornerDef", "pmFkE", "pmFkOld", "pmFk", "pmPen", "pmGoalKick", "pmGk", "pmThrow", "pmTac", "pnCorner", "pnDef", "mcGk", "mgwGk", "pexThrow", "neoThrow", "gamesradar"] },

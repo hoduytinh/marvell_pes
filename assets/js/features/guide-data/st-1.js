@@ -4,8 +4,7 @@ window.GD_DATA = window.GD_DATA || {};
 GD_DATA.stats = {
   icon: "📊",
   tab: { vi: "Chỉ số", en: "Attributes" },
-  kicker: { vi: "Thẻ cầu thủ", en: "Player card" },
-  title: { vi: "Giải thích chi tiết chỉ số cầu thủ", en: "Player attributes explained" },
+  title: { vi: "Chỉ số cầu thủ", en: "Player attributes" },
   lead: { vi: "Từng chỉ số trên thẻ cầu thủ PES 2021: nó là gì, tác động thế nào trong trận, quan trọng với vị trí nào và những hiểu lầm hay gặp.", en: "Every attribute on a PES 2021 player card: what it is, how it plays out, which positions need it and the common myths." },
   intro: [
     { t: "info", title: { vi: "Về nguồn và độ tin cậy", en: "About the sources" }, text: {
@@ -86,7 +85,7 @@ GD_DATA.st2 = {
   icon: "⚔️", num: 2,
   short: { vi: "Tấn công", en: "Attacking" },
   title: { vi: "Chỉ số tấn công (10 chỉ số)", en: "Attacking attributes (10)" },
-  lead: { vi: "Chạy chỗ, giữ bóng, chuyền, dứt điểm và bóng chết.", en: "Movement, ball retention, passing, finishing and set pieces." },
+  lead: { vi: "Chạy chỗ, giữ bóng, chuyền, dứt điểm và bóng cố định.", en: "Movement, ball retention, passing, finishing and set pieces." },
   secs: [
     {
       num: "2.1–2.4", icon: "🧠", title: { vi: "Chạy chỗ và giữ bóng", en: "Movement and ball retention" },
@@ -126,7 +125,7 @@ GD_DATA.st2 = {
       src: ["mcAttr", "pmeStats"]
     },
     {
-      num: "2.7–2.10", icon: "🥅", title: { vi: "Dứt điểm và bóng chết", en: "Finishing and set pieces" },
+      num: "2.7–2.10", icon: "🥅", title: { vi: "Dứt điểm và bóng cố định", en: "Finishing and set pieces" },
       blocks: [
         { t: "attrs", items: [
           { icon: "🎯", name: "Finishing", alias: { vi: "Dứt điểm", en: "Shot accuracy" }, pos: "CF,SS", w: "CF 14%",
@@ -228,7 +227,7 @@ GD_DATA.st4 = {
       src: ["mcAttr", "pmeStats", "efbGk"]
     },
     {
-      num: "4.7", icon: "🔋", title: "Stamina",
+      num: "4.7", icon: "🔋", title: { vi: "Thể lực (Stamina)", en: "Stamina" },
       blocks: [
         { t: "attrs", items: [
           { icon: "🔋", name: "Stamina", alias: { vi: "Thể lực, sức bền", en: "Endurance" }, pos: "CMF,LB,RB,LMF,RMF", w: "CMF 9%",
@@ -272,7 +271,7 @@ GD_DATA.st5 = {
             off: { vi: "Độ phủ khung thành và vùng thủ môn có thể cản phá.", en: "How much of the goal the keeper can cover." },
             real: { vi: "Vươn người chạm bóng ở góc, ảnh hưởng cả sút xa lẫn sút gần.", en: "Reaching shots into the corners, near and far." } }
         ] },
-        { t: "note", text: { vi: "Thử nghiệm là trên bản mobile hoặc eFootball, chỉ nên xem như tham khảo cho PES 2021. Phần trăm là trọng số Overall ước tính (xem 5.1).", en: "Tests were done on mobile or eFootball, so treat them as a guide for PES 2021. Percentages are estimated Overall weights (see 5.1)." } }
+        { t: "note", text: { vi: "Thử nghiệm là trên bản mobile hoặc eFootball, chỉ nên xem như tham khảo cho PES 2021. Phần trăm là trọng số Overall ước tính (xem 5.2).", en: "Tests were done on mobile or eFootball, so treat them as a guide for PES 2021. Percentages are estimated Overall weights (see 5.2)." } }
       ],
       src: ["mcAttr", "pmobGk", "efbGk"]
     },

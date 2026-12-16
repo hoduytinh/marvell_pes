@@ -1,10 +1,13 @@
-// 📖 Guide page: PES 2021 handbook for new players + player attributes + player form + the Game Plan menu explained + set pieces, Vietnamese / English.
+// 📖 Guide page: PES 2021 handbook for new players + player attributes + player form + attack / defence level + set pieces + the Game Plan menu explained, Vietnamese / English.
 // Content = structured blocks in assets/js/features/guide-data/*.js (lazy-loaded on first open, window.GD_DATA.<key>);
 // this file renders them with rich components (controller map, formation pitches, sliders, option cards, key combos…).
 // Text values: plain string (same in both languages) or { vi, en }. Inline markup: **bold**, `menu term`,
 // {{PS keys|Xbox keys}} or {{keys}} (button chips), [[a-b]] (1–10 range bar), [label](https://…).
-var GD_FILES = ['hb-1', 'hb-2', 'hb-3', 'st-1', 'st-2', 'fm-1', 'fm-2', 'gp-1', 'gp-2', 'sp-1', 'sp-2'];
-var GD_ORDER = ['gameplay', 'skills', 'stats', 'form', 'tactics', 'gameplan', 'setpiece', 'tricks', 'pro', 'sources'];
+// Structure (same for every tab, numbers are computed here, never stored in data):
+//   tab = Chapter N (sources tab = References) → optional parts (sub-tabs "Part N"; ref:true = References, last)
+//   → sections numbered "N.k" inside a part, "k" in a tab without parts, none in reference parts / sources tab.
+var GD_FILES = ['hb-1', 'hb-2', 'hb-3', 'st-1', 'st-2', 'fm-1', 'fm-2', 'gp-1', 'gp-2', 'sp-1', 'sp-2', 'lv-1', 'lv-2'];
+var GD_ORDER = ['gameplay', 'skills', 'stats', 'form', 'tactics', 'level', 'setpiece', 'gameplan', 'tricks', 'pro', 'sources'];
 var GD_TAB_KEY = 'pesGuideTab', GD_SUB_KEY = 'pesGuideSub';
 var gdLoading = null, gdErr = '', gdQuery = '';
 var gdTab = (function(){
@@ -118,7 +121,23 @@ var GD_SRC = {
   scwThrow: ['Soccer Coach Weekly · Short throw-ins', 'https://www.soccercoachweekly.net/practice-plans/feet-first-short-throw-ins/'],
   wepesCorner: ['r/WEPES · corners in PES 2021', 'https://www.reddit.com/r/WEPES/comments/j4u8cm/best_way_to_score_a_corner_with_pes_2021_seem/'],
   wepesExploit: ['r/WEPES · corner exploit', 'https://www.reddit.com/r/WEPES/comments/kbiz7z/how_to_defend_against_this_corner_kick_exploit/'],
-  wepesFkDef: ['r/WEPES · defending free kicks', 'https://www.reddit.com/r/WEPES/comments/f0kqog/how_can_i_defend_free_kicks/']
+  wepesFkDef: ['r/WEPES · defending free kicks', 'https://www.reddit.com/r/WEPES/comments/f0kqog/how_can_i_defend_free_kicks/'],
+  konSp19: ['Konami manual (PES 2019) · Special Controls', 'https://dds.konami.com/games/manual/pes2019/PS4/en/control_special.html'],
+  konSp18: ['Konami manual (PES 2018) · Special Controls', 'https://www.konami.com/wepes/2018/manual/ps4/en-us/control_special.html'],
+  mgwCtl: ['Magic Game World · PES 2021 special controls', 'https://www.magicgameworld.com/efootball-pes-2021-ps4-special-controls/'],
+  mgwLvl: ['Magic Game World · Attack/Defence Level', 'https://www.magicgameworld.com/efootball-pes-2021-how-to-adjust-your-attack-defence-level/'],
+  mcLvl: ['myClub Guide · Attack/Defence levels', 'http://pesmyclubguide.com/gameplay-tips/change-attack-defense-levels/'],
+  opsRainbow: ['Operation Sports Forums · PES rainbow (PES 2017)', 'https://forums.operationsports.com/forums/forum/soccer/efootball-pro-evolution-soccer/828396-riding-pes-rainbow-exploring-and-describing-the-attack-defense-levels'],
+  piggy: ['Piggyback · PES 2008 guide (sample)', 'https://www.piggyback.com/us/wp-content/uploads/sites/6/2020/04/PES08_E_SamplePages.pdf'],
+  wepesBars20: ['r/WEPES · from FIFA to PES 2020', 'https://www.reddit.com/r/WEPES/comments/d3g4il/switched_from_fifa_to_pes_2020_and_i_am_loving_it/'],
+  wepesBars: ['r/WEPES · what the bars mean', 'https://www.reddit.com/r/WEPES/comments/xksayk/what_do_the_bars_on_the_left_of_the_players_name/'],
+  wepesLvl: ['r/WEPES · Attack/Defense levels', 'https://www.reddit.com/r/WEPES/comments/7877fk/attack_defense_levels/'],
+  wepesCtl: ['r/WEPES · how controls and tactics changed', 'https://www.reddit.com/r/WEPES/comments/i7kp21/how_have_controls_and_tactics_changed_from_pes/'],
+  wepesAi: ['r/WEPES · AI in PES 2021 cups', 'https://www.reddit.com/r/WEPES/comments/1cqg9tr/ai_bug_in_pes_2021_and_football_life_2024/'],
+  efbLvl: ['r/eFootball · what the level affects', 'https://www.reddit.com/r/eFootball/comments/yq6x9t/what_does_switch_attackdefense_level_effect_on/'],
+  efbLvl2: ['r/eFootball · levels of attack/defense', 'https://www.reddit.com/r/eFootball/comments/x4wq8p/levels_of_attackdefense_can_someone_clarify/'],
+  pfMent: ['pes-files · Team-based mentality mod', 'https://pes-files.com/pes-2021-team-based-attack-mentality-mod/'],
+  pfAi: ['pes-files · AI dynamic mentality mod', 'https://pes-files.com/pes-2021-ml-injuries-overhaul-2026/']
 };
 
 // ---------- Language / text (same as the whole site: i18n.js 'pesLang') ----------
@@ -520,6 +539,51 @@ GD_R.spots = function(b, q){
       (pw ? '<div class="gd-sp-pw"><i><u style="margin-left:' + (pw[0] * 100).toFixed(0) + '%;width:' + ((pw[1] - pw[0]) * 100).toFixed(0) + '%"></u></i><small>🔋 ' + gdIn(it.pwl) + '</small></div>' : '') + '</div></div>';
   }).join('') + '</div></div>';
 };
+// ---------- Attack / Defence Level (5 bars: 1 deep blue … 3 grey … 5 deep red) ----------
+var GD_LVN = { 1: 'All-out Defence', 2: 'Defensive', 3: 'Balanced', 4: 'Attacking', 5: 'All-out Attack' };
+function gdLvBar(a, b){
+  var h = '', t = [];
+  b = b || a;
+  for(var i = 1; i <= 5; i++){
+    h += '<i class="gd-lv-c' + i + (i >= a && i <= b ? ' on' : '') + '"></i>';
+    if(i >= a && i <= b) t.push(GD_LVN[i]);
+  }
+  return '<span class="gd-lvb" title="' + gdEsc(t.join(' – ')) + '">' + h + '</span>';
+}
+// Team shape (4-3-3, attack upwards) at a level; dashed line = back line at Balanced, yellow = back line now.
+function gdLvPitch(lv){
+  var s = 3 - lv, dots = '<circle class="gd-pt-on gd-pt-gk" cx="34" cy="93" r="3.6"/>';
+  function dot(g, x, y){ dots += '<circle class="gd-pt-on gd-pt-' + g + '" cx="' + x + '" cy="' + Math.max(9, Math.min(88, y)) + '" r="3.6"/>'; }
+  var dl = 77 + s * 4;
+  [[9, lv === 5 ? dl - 6 : dl], [26, lv === 5 ? 47 : dl], [42, dl], [59, lv === 5 ? dl - 6 : dl]].forEach(function(p){ dot('df', p[0], p[1]); });
+  [16, 34, 52].forEach(function(x){ dot('mf', x, 55 + s * 7 + (lv === 2 && x !== 34 ? 4 : 0)); });
+  [12, 34, 56].forEach(function(x){ dot('fw', x, lv === 1 ? 50 + (x === 34 ? 0 : 3) : 27 + s * 7 + (lv === 2 && x !== 34 ? 6 : 0)); });
+  return gdPitch('<path class="gd-lv-ref" d="M3 77H65"/>' + (lv !== 3 ? '<path class="gd-lv-ln" d="M3 ' + dl + 'H65"/>' : '') + dots, 'gd-pitch-lv');
+}
+// Indicator: {on (lit bar), items:[{name, text}] ×5, lo, hi (text at the blue / red end)}
+GD_R.meter = function(b, q){
+  return gdScalar(b, q, '<div class="gd-lvm">' + (b.lo ? '<div class="gd-lvm-e gd-lvm-lo">' + gdIn(b.lo) + '</div>' : '') + '<div class="gd-lvm-bar">' + b.items.map(function(it, i){
+    return '<div class="gd-lvm-s gd-lv-c' + (i + 1) + (b.on === i + 1 ? ' on' : '') + '"><i></i><b>' + gdIn(it.name) + '</b>' + (it.text ? '<small>' + gdIn(it.text) + '</small>' : '') + '</div>';
+  }).join('') + '</div>' + (b.hi ? '<div class="gd-lvm-e gd-lvm-hi">' + gdIn(b.hi) + '</div>' : '') + '</div>');
+};
+// Level cards with the team shape: items [{lv, name, alias, text, note}]
+GD_R.levels = function(b, q){
+  var items = gdItems(b.items, q);
+  if(!items.length) return '';
+  return '<div class="gd-lvs">' + items.map(function(it){
+    return '<div class="gd-lv gd-lv-c' + it.lv + '">' + gdLvPitch(it.lv) + '<div class="gd-lv-b"><div class="gd-lv-h">' + gdLvBar(it.lv) + '<b>' + gdIn(it.name) + '</b>' +
+      (it.alias ? '<span class="gd-badge">' + gdIn(it.alias) + '</span>' : '') + '</div><p>' + gdIn(it.text) + '</p>' + gdLine('', '📝', '', it.note) + '</div></div>';
+  }).join('') + '</div>';
+};
+// Situation → suggested level: items [{icon, q, lv:[a,b], pick, a, by}]
+GD_R.lvuse = function(b, q){
+  var items = gdItems(b.items, q);
+  if(!items.length) return '';
+  return '<div class="gd-lvus">' + items.map(function(it){
+    return '<div class="gd-lvu"><div class="gd-lvu-q"><span>' + (it.icon || '❓') + '</span><b>' + gdIn(it.q) + '</b></div><div class="gd-lvu-l">' + gdLvBar(it.lv[0], it.lv[1]) + '<span>' + gdIn(it.pick) + '</span></div>' +
+      '<p>' + gdIn(it.a) + '</p>' + (it.by ? '<small class="gd-lvu-by">📎 ' + gdIn(it.by) + '</small>' : '') + '</div>';
+  }).join('') + '</div>';
+};
 // ---------- Player attributes ----------
 function gdPills(codes){
   return String(codes).split(/\s*,\s*/).map(function(p){ return '<span class="gd-pos gd-pos-' + (GD_PG[p] || 'x') + '">' + gdEsc(p) + '</span>'; }).join('');
@@ -785,21 +849,29 @@ function gdLoad(){
   return gdLoading;
 }
 
-function gdSecsHtml(secs, idp, q){
+// Numbering: pre = part number ("3" → 3.1, 3.2…), '' (tab without parts → 1, 2…) or null (no numbers).
+function gdSecNo(pre, si){ return pre == null ? '' : (pre ? pre + '.' : '') + (si + 1); }
+function gdTabPre(id){ return id === 'sources' ? null : ''; }
+function gdPartNo(subs, i){ return subs[i].ref ? null : String(i + 1); }
+function gdTabKick(id){ return id === 'sources' ? gdL('Tham khảo', 'References') : gdL('Chương', 'Chapter') + ' ' + (GD_ORDER.indexOf(id) + 1); }
+function gdPartKick(n){ return n ? gdL('Phần', 'Part') + ' ' + n : gdL('Tham khảo', 'References'); }
+
+function gdSecsHtml(secs, idp, q, pre){
   var out = '';
   (secs || []).forEach(function(s, si){
-    var whole = q && gdHitX([s.num, s.title], q);
+    var no = gdSecNo(pre, si), whole = q && gdHitX([no, s.title], q);
     var body = gdBlocksHtml(s.blocks, whole ? '' : q);
     if(q && !whole && !body) return;
     out += '<section class="gd-card gd-sec" id="gd-' + idp + '-' + si + '"><h3 class="gd-sec-h">' + (s.icon ? '<span class="gd-sec-ic">' + s.icon + '</span>' : '') +
-      (s.num ? '<span class="gd-num">' + gdEsc(s.num) + '</span>' : '') + '<span class="gd-sec-t">' + gdIn(s.title) + '</span></h3>' + body + gdSrcHtml(s.src) + '</section>';
+      (no ? '<span class="gd-num">' + no + '</span>' : '') + '<span class="gd-sec-t">' + gdIn(s.title) + '</span></h3>' + body + gdSrcHtml(s.src) + '</section>';
   });
   return out;
 }
-function gdToc(secs, idp){
+function gdToc(secs, idp, pre){
   if(!secs || secs.length < 2) return '';
   return '<nav class="gd-toc">' + secs.map(function(s, si){
-    return '<button type="button" class="gd-chip" data-gd-jump="gd-' + idp + '-' + si + '">' + (s.icon ? s.icon + ' ' : '') + (s.num ? '<b>' + gdEsc(s.num) + '</b> ' : '') + gdIn(s.title) + '</button>';
+    var no = gdSecNo(pre, si);
+    return '<button type="button" class="gd-chip" data-gd-jump="gd-' + idp + '-' + si + '">' + (s.icon ? s.icon + ' ' : '') + (no ? '<b>' + no + '</b> ' : '') + gdIn(s.title) + '</button>';
   }).join('') + '</nav>';
 }
 function gdHead(o, cls){
@@ -818,20 +890,20 @@ function gdTabTitle(id){ var p = gdPart(id); return { a: 'data-gd-tab', v: id, i
 function gdSubTitle(s, i){ return { a: 'data-gd-sub', v: i, icon: s.icon, title: s.short || s.title }; }
 
 function gdPartHtml(id){
-  var p = gdPart(id), oi = GD_ORDER.indexOf(id), html = gdHead(p);
+  var p = gdPart(id), oi = GD_ORDER.indexOf(id), html = gdHead({ icon: p.icon, kicker: gdTabKick(id), title: p.title, lead: p.lead });
   var prev = oi > 0 ? gdTabTitle(GD_ORDER[oi - 1]) : null, next = oi < GD_ORDER.length - 1 ? gdTabTitle(GD_ORDER[oi + 1]) : null;
   if(p.subs){
-    var subs = gdSubs(p), si = gdSubIdx(id), s = subs[si], idp = id + '-' + si;
+    var subs = gdSubs(p), si = gdSubIdx(id), s = subs[si], idp = id + '-' + si, pre = gdPartNo(subs, si);
     html += '<nav class="gd-subs">' + subs.map(function(x, i){
       return '<button type="button" class="gd-subb' + (i === si ? ' active' : '') + '" data-gd-sub="' + i + '"><span class="gd-subb-ic">' + x.icon + '</span><span class="gd-subb-t">' +
-        (x.kick ? '<small>' + gdIn(x.kick) + '</small>' : x.num != null ? '<small>' + gdL('Phần', 'Part') + ' ' + x.num + '</small>' : '<small>' + gdL('Tham khảo', 'Reference') + '</small>') + gdIn(x.short || x.title) + '</span></button>';
+        '<small>' + gdPartKick(gdPartNo(subs, i)) + '</small>' + gdIn(x.short || x.title) + '</span></button>';
     }).join('') + '</nav>';
     if(si === 0 && p.intro) html += '<div class="gd-card gd-intro">' + gdBlocksHtml(p.intro, '') + '</div>';
-    html += '<div class="gd-sub-body">' + gdHead({ icon: s.icon, kicker: s.kick ? s.kick : s.num != null ? gdL('Phần', 'Part') + ' ' + s.num : '', title: s.title, lead: s.lead }, 'gd-ph-sub') +
-      (s.intro ? '<div class="gd-card gd-intro">' + gdBlocksHtml(s.intro, '') + '</div>' : '') + gdToc(s.secs, idp) + gdSecsHtml(s.secs, idp, '') + '</div>';
+    html += '<div class="gd-sub-body">' + gdHead({ icon: s.icon, kicker: gdPartKick(pre), title: s.title, lead: s.lead }, 'gd-ph-sub') +
+      (s.intro ? '<div class="gd-card gd-intro">' + gdBlocksHtml(s.intro, '') + '</div>' : '') + gdToc(s.secs, idp, pre) + gdSecsHtml(s.secs, idp, '', pre) + '</div>';
     return html + gdPager(si > 0 ? gdSubTitle(subs[si - 1], si - 1) : prev, si < subs.length - 1 ? gdSubTitle(subs[si + 1], si + 1) : next);
   }
-  html += (p.intro ? '<div class="gd-card gd-intro">' + gdBlocksHtml(p.intro, '') + '</div>' : '') + gdToc(p.secs, id) + gdSecsHtml(p.secs, id, '');
+  html += (p.intro ? '<div class="gd-card gd-intro">' + gdBlocksHtml(p.intro, '') + '</div>' : '') + gdToc(p.secs, id, gdTabPre(id)) + gdSecsHtml(p.secs, id, '', gdTabPre(id));
   return html + gdPager(prev, next);
 }
 
@@ -839,11 +911,12 @@ function gdSearchHtml(q){
   var html = '', n = 0;
   GD_ORDER.forEach(function(id){
     var p = gdPart(id);
-    var groups = p.subs
-      ? gdSubs(p).map(function(s, i){ return { s: s, idp: id + '-' + i, icon: s.icon, label: gdIn(p.tab) + ' · ' + gdIn(s.title) }; })
-      : [{ s: p, idp: id, icon: p.icon, label: gdIn(p.title) }];
+    var subs = p.subs ? gdSubs(p) : null;
+    var groups = subs
+      ? subs.map(function(s, i){ var n = gdPartNo(subs, i); return { s: s, idp: id + '-' + i, pre: n, icon: s.icon, label: gdIn(p.tab) + ' · ' + gdPartKick(n) + ': ' + gdIn(s.title) }; })
+      : [{ s: p, idp: id, pre: gdTabPre(id), icon: p.icon, label: gdIn(p.tab) + ' · ' + gdIn(p.title) }];
     groups.forEach(function(g){
-      var body = gdSecsHtml(g.s.secs, g.idp, q);
+      var body = gdSecsHtml(g.s.secs, g.idp, q, g.pre);
       if(!body) return;
       n += body.split('class="gd-card gd-sec"').length - 1;
       html += '<h2 class="gd-res-h"><span>' + g.icon + '</span>' + g.label + '</h2>' + body;

@@ -1,11 +1,10 @@
-// Guide data (rendered by features/guide.js): Part 3 Tactics, Part 4 Tricks.
+// Guide data (rendered by features/guide.js): Tactics tab, Tips tab.
 window.GD_DATA = window.GD_DATA || {};
 
 GD_DATA.tactics = {
   icon: "📋",
   tab: { vi: "Chiến thuật", en: "Tactics" },
-  kicker: { vi: "Phần 3", en: "Part 3" },
-  title: { vi: "Chiến thuật & đội hình", en: "Tactics & formations" },
+  title: { vi: "Chiến thuật và đội hình", en: "Tactics and formations" },
   lead: { vi: "Bảng chiến thuật, Advanced Instructions, đội hình phổ biến và công thức thiết lập.", en: "The tactics board, Advanced Instructions, popular formations and ready-made setups." },
   secs: [
     {
@@ -71,7 +70,7 @@ GD_DATA.tactics = {
           { icon: "🔒", name: "Tight Marking", how: { vi: "Bám chặt một cầu thủ đối phương.", en: "Tightly mark one opponent." } }
         ] },
         { t: "warn", text: { vi: "`Hug the Touchline` xung đột với `Attacking Full-backs`: hậu vệ biên và cầu thủ chạy cánh tranh nhau một hành lang.", en: "`Hug the Touchline` conflicts with `Attacking Full-backs`: full-back and winger fight for the same lane." } },
-        { t: "go", go: "gameplan:1", text: { vi: "Khi nào nên dùng từng chỉ thị → Game Plan, mục 1.5", en: "When to use each instruction → Game Plan, section 1.5" } }
+        { t: "go", go: "gameplan:1", text: { vi: "Khi nào nên dùng từng chỉ thị → Game Plan, mục 2.5", en: "When to use each instruction → Game Plan, section 2.5" } }
       ],
       src: ["mcAdv", "rigged", "pmAdv"]
     },
@@ -139,9 +138,8 @@ GD_DATA.tactics = {
 
 GD_DATA.tricks = {
   icon: "🪄",
-  tab: { vi: "Mẹo & thủ thuật", en: "Tips & tricks" },
-  kicker: { vi: "Phần 4", en: "Part 4" },
-  title: { vi: "Mẹo & thủ thuật", en: "Tips & tricks" },
+  tab: { vi: "Mẹo", en: "Tips" },
+  title: { vi: "Mẹo và thủ thuật", en: "Tips and tricks" },
   lead: { vi: "Các tổ hợp nút giúp tạo khác biệt khi tấn công, phòng ngự và đá phạt.", en: "Button combos that make the difference in attack, defence and set pieces." },
   secs: [
     {
@@ -191,7 +189,7 @@ GD_DATA.tricks = {
       src: ["pmDef", "steam", "wepesDef", "framtida"]
     },
     {
-      num: "4.3", icon: "🧤", title: { vi: "Thủ môn & bóng chết", en: "Goalkeeper & set pieces" },
+      num: "4.3", icon: "🧤", title: { vi: "Thủ môn và bóng cố định", en: "Goalkeeper and set pieces" },
       blocks: [
         { t: "h", icon: "🧱", text: { vi: "Phòng ngự đá phạt", en: "Defending free kicks" } },
         { t: "list", items: [

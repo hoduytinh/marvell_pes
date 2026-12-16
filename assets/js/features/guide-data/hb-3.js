@@ -1,15 +1,14 @@
-// Guide data (rendered by features/guide.js): Part 5 Pro players, Sources.
+// Guide data (rendered by features/guide.js): Pro players tab, Sources tab.
 window.GD_DATA = window.GD_DATA || {};
 
 GD_DATA.pro = {
   icon: "🏆",
   tab: { vi: "Game thủ pro", en: "Pro players" },
-  kicker: { vi: "Phần 5", en: "Part 5" },
   title: { vi: "Học từ game thủ chuyên nghiệp", en: "Learning from pro players" },
   lead: { vi: "Giải đấu, nhà vô địch, meta chiến thuật và nguyên tắc thi đấu ở trình độ cao.", en: "Tournaments, champions, the tactical meta and high-level principles." },
   secs: [
     {
-      num: "5.1", icon: "🏟️", title: { vi: "Giải đấu & nhà vô địch", en: "Tournaments & champions" },
+      num: "5.1", icon: "🏟️", title: { vi: "Giải đấu và nhà vô địch", en: "Tournaments and champions" },
       blocks: [
         { t: "cards", cols: 2, items: [
           { icon: "🌍", title: "eFootball.Open", text: { vi: "Giải cá nhân chính thức của Konami (trước đây là PES League).", en: "Konami’s official individual tournament (formerly PES League)." } },
@@ -82,7 +81,6 @@ GD_DATA.pro = {
 GD_DATA.sources = {
   icon: "📚",
   tab: { vi: "Nguồn", en: "Sources" },
-  kicker: { vi: "Tham khảo", en: "References" },
   title: { vi: "Nguồn tham khảo", en: "Sources" },
   lead: { vi: "Cẩm nang tổng hợp từ nguồn chính thức, hướng dẫn cộng đồng và diễn đàn.", en: "This guide is compiled from official sources, community guides and forums." },
   secs: [

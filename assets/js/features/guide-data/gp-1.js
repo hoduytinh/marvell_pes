@@ -1,11 +1,10 @@
-// Guide data (rendered by features/guide.js): Game Plan tab header, Part 0 Overview, Part 1 Preset Tactics.
+// Guide data (rendered by features/guide.js): Game Plan tab header, parts 1–2 (Overview, Preset Tactics).
 window.GD_DATA = window.GD_DATA || {};
 
 GD_DATA.gameplan = {
   icon: "🧩",
   tab: "Game Plan",
-  kicker: { vi: "Chuyên sâu", en: "Deep dive" },
-  title: { vi: "Giải thích chi tiết menu Game Plan", en: "The Game Plan menu, item by item" },
+  title: { vi: "Menu Game Plan", en: "The Game Plan menu" },
   lead: { vi: "Từng mục theo đúng thứ tự trong game: ý nghĩa, cách hoạt động, khi nào nên dùng và rủi ro.", en: "Every item in in-game order: what it means, how it works, when to use it and the risks." },
   intro: [
     { t: "info", title: { vi: "Về nguồn", en: "About the sources" }, text: {
@@ -19,14 +18,14 @@ GD_DATA.gameplan = {
 GD_DATA.gp0 = {
   icon: "🧭", num: 0,
   short: { vi: "Tổng quan", en: "Overview" },
-  title: { vi: "Tổng quan & sơ đồ menu", en: "Overview & menu map" },
+  title: { vi: "Tổng quan và sơ đồ menu", en: "Overview and menu map" },
   lead: { vi: "Cách vào Game Plan, đọc màn hình và bản đồ toàn bộ menu.", en: "How to open the Game Plan, read the screen and the full menu map." },
   secs: [
     {
       num: "0.1", icon: "🚪", title: { vi: "Cách vào Game Plan", en: "Opening the Game Plan" },
       blocks: [
         { t: "cards", cols: 3, items: [
-          { icon: "⏱️", title: { vi: "Trước & trong trận", en: "Before & during a match" }, text: { vi: "Trước trận, giờ nghỉ giữa hiệp, hoặc từ Pause Menu trong trận.", en: "Before kick-off, at half-time, or from the Pause Menu." } },
+          { icon: "⏱️", title: { vi: "Trước và trong trận", en: "Before and during a match" }, text: { vi: "Trước trận, giờ nghỉ giữa hiệp, hoặc từ Pause Menu trong trận.", en: "Before kick-off, at half-time, or from the Pause Menu." } },
           { icon: "🛠️", title: "Edit Mode", text: "`Edit` → `Teams` → … → `Game Plan`" },
           { icon: "🎮", title: "Side Leader", text: { vi: "Tay cầm có số thấp nhất mỗi bên được chỉnh Game Plan. Tay cầm còn lại chỉ vào được qua Pause Menu.", en: "The lowest-numbered controller on each side can edit the Game Plan. Others only get in via the Pause Menu." } }
         ] }
@@ -95,7 +94,7 @@ GD_DATA.gp0 = {
 GD_DATA.gp1 = {
   icon: "📋", num: 1,
   short: "Preset Tactics",
-  title: "Preset Tactics",
+  title: { vi: "Preset Tactics (bộ chiến thuật)", en: "Preset Tactics" },
   lead: { vi: "Mục quan trọng nhất: sơ đồ, cách chơi khi có / mất bóng, Advanced Instructions và kèm người. Lưu được 3 bộ và đổi trong trận.", en: "The most important item: formation, in / out of possession play, Advanced Instructions and marking. Save 3 sets and switch in-match." },
   secs: [
     {

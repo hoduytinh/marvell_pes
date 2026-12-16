@@ -14,8 +14,7 @@ var ARW = [{ lv: 5 }, { lv: 4 }, { lv: 3 }, { lv: 2 }, { lv: 1 }];
 GD_DATA.form = {
   icon: "🔥",
   tab: { vi: "Phong độ", en: "Form" },
-  kicker: { vi: "Phong độ cầu thủ", en: "Player form" },
-  title: { vi: "Phong độ cầu thủ trong PES 2021", en: "Player form in PES 2021" },
+  title: { vi: "Phong độ cầu thủ", en: "Player form" },
   lead: { vi: "Mũi tên phong độ làm chỉ số thay đổi bao nhiêu, do đâu mà có, và nên chọn đội hình thế nào.", en: "How much the form arrows change stats, where they come from, and how to pick your team." },
   intro: [
     { t: "cards", cols: 3, items: [
@@ -32,7 +31,7 @@ GD_DATA.form = {
 };
 
 GD_DATA.fm0 = {
-  icon: "⭐", kick: { vi: "Bắt đầu", en: "Start" }, short: { vi: "Tóm tắt", en: "Summary" },
+  icon: "⭐", short: { vi: "Tóm tắt", en: "Summary" },
   title: { vi: "10 điều cần nhớ", en: "10 things to remember" },
   lead: { vi: "Đọc phần này nếu chỉ có một phút.", en: "Read this if you only have a minute." },
   secs: [
@@ -87,7 +86,7 @@ GD_DATA.fm2 = {
   lead: { vi: "Tên, màu theo từng chế độ và các biểu tượng nhấp nháy.", en: "Names, colours per mode and the flashing icons." },
   secs: [
     { num: "2.1", icon: "🎨", title: { vi: "Tên và màu sắc", en: "Names and colours" }, blocks: [
-      { t: "p", text: { vi: "Xem mũi tên ở màn hình `Game Plan`, chế độ hiển thị `Form / Stamina`. Mức % là biên độ theo nhóm chỉ số (mục 3.2).", en: "See the arrows in `Game Plan`, view mode `Form / Stamina`. The % is the range across stat groups (section 3.2)." } },
+      { t: "p", text: { vi: "Xem mũi tên ở màn hình `Game Plan`, chế độ hiển thị `Form / Stamina`. Mức % là biên độ theo nhóm chỉ số (mục 4.2).", en: "See the arrows in `Game Plan`, view mode `Form / Stamina`. The % is the range across stat groups (section 4.2)." } },
       { t: "arrowSets", items: [
         { lv: 5, name: "Top", text: { vi: "Cực tốt", en: "Excellent" }, pct: "+6% → +12%", mc: { vi: "Xanh dương, thẳng lên", en: "Blue, straight up" }, eng: { vi: "Đỏ", en: "Red" } },
         { lv: 4, name: "Good", text: { vi: "Tốt", en: "Good" }, pct: "+3% → +6%", mc: { vi: "Xanh lá, chếch lên", en: "Green, up-diagonal" }, eng: { vi: "Cam", en: "Orange" } },
@@ -120,9 +119,9 @@ GD_DATA.fm3 = {
       { t: "formula", result: { vi: "Chỉ số hiện tại", en: "Current stat" }, base: { vi: "Chỉ số gốc", en: "Base stat" }, layers: [
         { k: "A₁", icon: "❔", name: { vi: "Lớp 1", en: "Layer 1" }, text: { vi: "Chưa rõ, chưa thấy khác 1,0", en: "Unknown, never seen other than 1.0" }, dim: true },
         { k: "A₂", icon: "🏹", name: { vi: "Mũi tên phong độ", en: "Form arrow" }, text: { vi: "Trang này", en: "This page" }, hl: true },
-        { k: "A₃", icon: "📌", name: { vi: "Mức quen vị trí", en: "Position proficiency" }, text: { vi: "Mục 6.2", en: "Section 6.2" } },
-        { k: "A₄", icon: "⚡", name: "Super-sub", text: { vi: "Vào sân từ hiệp 2, mục 6.3", en: "Comes on from the 2nd half, section 6.3" } },
-        { k: "A₅", icon: "🔋", name: { vi: "Hao hụt thể lực", en: "Stamina drain" }, text: { vi: "Liên tục trong trận, mục 6.1", en: "Continuous in match, section 6.1" } }
+        { k: "A₃", icon: "📌", name: { vi: "Mức quen vị trí", en: "Position proficiency" }, text: { vi: "Mục 7.2", en: "Section 7.2" } },
+        { k: "A₄", icon: "⚡", name: "Super-sub", text: { vi: "Vào sân từ hiệp 2, mục 7.3", en: "Comes on from the 2nd half, section 7.3" } },
+        { k: "A₅", icon: "🔋", name: { vi: "Hao hụt thể lực", en: "Stamina drain" }, text: { vi: "Liên tục trong trận, mục 7.1", en: "Continuous in match, section 7.1" } }
       ], note: { vi: "Game tính lại mỗi khung hình; hệ số 1,0 = không đổi. Kết quả **làm tròn xuống** rồi **chặn trong khoảng 40–99**. Mũi tên được chốt ở đầu trận.", en: "Recomputed every frame; 1.0 = no change. The result is **rounded down** and **capped to 40–99**. The arrow is set at kickoff." } }
     ], src: ["aoba"] },
     { num: "3.2", icon: "📊", title: { vi: "Bảng hệ số theo mũi tên (PES 2021)", en: "Multipliers per arrow (PES 2021)" }, blocks: [
@@ -145,7 +144,7 @@ GD_DATA.fm3 = {
       ] }
     ], src: ["neoCond", "efbForm", "pmMyclub"] },
     { num: "3.4", icon: "🧪", title: { vi: "Ví dụ: R. Lewandowski qua 5 mũi tên", en: "Example: R. Lewandowski across the 5 arrows" }, blocks: [
-      { t: "p", text: { vi: "Dùng chỉ số gốc của Lewandowski và hệ số mục 3.2, làm tròn xuống, chặn ở 99. Đây là phép tính minh họa, không phải số đo trong game. Số nhỏ màu xanh cạnh tên là nhóm chỉ số.", en: "Lewandowski's base stats with the section 3.2 multipliers, rounded down, capped at 99. An illustration, not an in-game measurement. The small badge by the name is the stat group." } },
+      { t: "p", text: { vi: "Dùng chỉ số gốc của Lewandowski và hệ số mục 4.2, làm tròn xuống, chặn ở 99. Đây là phép tính minh họa, không phải số đo trong game. Số nhỏ màu xanh cạnh tên là nhóm chỉ số.", en: "Lewandowski's base stats with the section 4.2 multipliers, rounded down, capped at 99. An illustration, not an in-game measurement. The small badge by the name is the stat group." } },
       { t: "amatrix", cols: ARW, groups: MUL, rows: [
         ["Offensive Awareness", 1, 95], ["Kicking Power", 1, 89], ["Finishing", 2, 93], ["Ball Control", 2, 91],
         ["Speed", 2, 83], ["Acceleration", 2, 79], ["Physical Contact", 3, 85], ["Stamina", 3, 79]

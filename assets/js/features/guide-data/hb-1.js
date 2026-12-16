@@ -1,15 +1,14 @@
-// Guide data (rendered by features/guide.js): Part 1 Gameplay, Part 2 Skills & Playing Styles.
+// Guide data (rendered by features/guide.js): Gameplay tab, Skills tab.
 window.GD_DATA = window.GD_DATA || {};
 
 GD_DATA.gameplay = {
   icon: "🎮",
   tab: { vi: "Lối chơi", en: "Gameplay" },
-  kicker: { vi: "Phần 1", en: "Part 1" },
-  title: { vi: "Tổng quan lối chơi", en: "Gameplay basics" },
+  title: { vi: "Lối chơi cơ bản", en: "Gameplay basics" },
   lead: { vi: "Game là gì, có những chế độ nào, điều khiển ra sao và các nguyên tắc nền tảng.", en: "What the game is, its modes, the controls and the core principles." },
   secs: [
     {
-      num: "1.1", icon: "📅", title: { vi: "Phiên bản & phát hành", en: "Version & release" },
+      num: "1.1", icon: "📅", title: { vi: "Phiên bản và phát hành", en: "Version and release" },
       blocks: [
         { t: "cards", cols: 3, items: [
           { icon: "🗓️", title: "15/09/2020", text: { vi: "Phát hành trên PS4, Xbox One và PC (Steam).", en: "Released on PS4, Xbox One and PC (Steam)." } },
@@ -145,7 +144,7 @@ GD_DATA.gameplay = {
       src: ["wepesDef", "pmDef"]
     },
     {
-      num: "1.9", icon: "🔋", title: { vi: "Thể lực, vị trí & chỉ số", en: "Stamina, positions & stats" },
+      num: "1.9", icon: "🔋", title: { vi: "Thể lực, vị trí và chỉ số", en: "Stamina, positions and stats" },
       blocks: [
         { t: "cards", cols: 3, items: [
           { icon: "🔋", title: { vi: "Thể lực", en: "Stamina" }, text: { vi: "`Gegenpress` hay `Attacking Full-backs` khiến cầu thủ kiệt sức từ khoảng phút 70.", en: "`Gegenpress` or `Attacking Full-backs` wear players out from around minute 70." } },
@@ -161,8 +160,7 @@ GD_DATA.gameplay = {
 GD_DATA.skills = {
   icon: "⭐",
   tab: { vi: "Kỹ năng", en: "Skills" },
-  kicker: { vi: "Phần 2", en: "Part 2" },
-  title: { vi: "Kỹ năng & phong cách chơi", en: "Skills & playing styles" },
+  title: { vi: "Kỹ năng và phong cách chơi", en: "Skills and playing styles" },
   lead: { vi: "Ba hệ thống quyết định cách một cầu thủ thi đấu.", en: "Three systems decide how a player plays." },
   intro: [
     { t: "cards", cols: 3, items: [
@@ -230,7 +228,7 @@ GD_DATA.skills = {
       src: ["mgwSkills", "rigged"]
     },
     {
-      num: "2.4", icon: "🧠", title: { vi: "Phòng ngự, tinh thần & đặc biệt", en: "Defence, mental & special" },
+      num: "2.4", icon: "🧠", title: { vi: "Phòng ngự, tinh thần và đặc biệt", en: "Defence, mental and special" },
       blocks: [
         { t: "skills", icon: "🧠", title: { vi: "Phòng ngự & tinh thần", en: "Defence & mental" }, items: [
           ["GK Penalty Saver", { vi: "Phản xạ tốt hơn khi đối mặt phạt đền", en: "Better reflexes on penalties" }, { vi: "Loạt sút luân lưu", en: "Shoot-outs" }],

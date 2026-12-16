@@ -1,10 +1,10 @@
-// Guide data (rendered by features/guide.js): Game Plan parts 2–9.
+// Guide data (rendered by features/guide.js): Game Plan parts 3–9, sources.
 window.GD_DATA = window.GD_DATA || {};
 
 GD_DATA.gp2 = {
   icon: "👥", num: 2,
   short: "Lineup",
-  title: "Lineup / Edit Position",
+  title: { vi: "Lineup / Edit Position (xếp đội hình)", en: "Lineup / Edit Position" },
   lead: { vi: "Đội hình xuất phát, ghế dự bị, thay người và đổi vị trí trên sân.", en: "Starting XI, bench, substitutions and positions on the pitch." },
   secs: [
     {
@@ -51,8 +51,8 @@ GD_DATA.gp2 = {
 GD_DATA.gp3 = {
   icon: "🎽", num: 3,
   short: "Player Settings",
-  title: "Player Settings",
-  lead: { vi: "Đội trưởng, người đá phạt, phạt góc, phạt đền và người dâng lên trong bóng chết.", en: "Captain, free-kick, corner and penalty takers, and set-piece runners." },
+  title: { vi: "Player Settings (vai trò cầu thủ)", en: "Player Settings" },
+  lead: { vi: "Đội trưởng, người đá phạt, phạt góc, phạt đền và người dâng lên khi có bóng cố định.", en: "Captain, free-kick, corner and penalty takers, and set-piece runners." },
   secs: [
     {
       num: "3.1", icon: "📝", title: { vi: "Các vai trò", en: "Roles" },
@@ -64,10 +64,10 @@ GD_DATA.gp3 = {
           { icon: "🎭", title: "FK Taker 2", text: { vi: "Người thứ hai đứng cạnh; trong trận có thể cho người này sút, người đầu làm động tác giả.", en: "Second player at the ball; in-match he can shoot while the first one dummies." }, tip: { vi: "Tạo bất ngờ.", en: "Creates surprise." } },
           { icon: "🚩", title: "Left CK Taker · Right CK Taker", text: { vi: "Người đá phạt góc bên cờ trái / phải.", en: "Corner takers from the left / right flag." }, tip: { vi: "Chân thuận quyết định bóng cong vào (inswing) hay ra (outswing).", en: "Stronger foot decides inswing or outswing." } },
           { icon: "⚪", title: "PK Taker", text: { vi: "Người đá phạt đền trong thời gian thi đấu.", en: "Penalty taker during play." }, tip: "`Penalty Specialist`" },
-          { icon: "🦒", title: "Players to Join Attack", badge: "max 3", text: { vi: "Tối đa 3 cầu thủ (không riêng hậu vệ) tự dâng lên trong bóng chết.", en: "Up to 3 outfield players (not only defenders) who join set-piece attacks." }, tip: { vi: "Chọn trung vệ cao, đánh đầu tốt; cuối trận cần bàn thì chọn nhiều hơn.", en: "Tall CBs with good headers; add more late when chasing a goal." } }
+          { icon: "🦒", title: "Players to Join Attack", badge: "max 3", text: { vi: "Tối đa 3 cầu thủ (không riêng hậu vệ) tự dâng lên khi có bóng cố định.", en: "Up to 3 outfield players (not only defenders) who join set-piece attacks." }, tip: { vi: "Chọn trung vệ cao, đánh đầu tốt; cuối trận cần bàn thì chọn nhiều hơn.", en: "Tall CBs with good headers; add more late when chasing a goal." } }
         ] },
         { t: "tip", text: { vi: "Lúc đá phạt thật vẫn đổi được người sút bằng {{Select|View}}. Chỉ số `Set Piece Taking` khác chỉ số tổng: cầu thủ tổng cao chưa chắc đá phạt giỏi. Người đá phạt góc nên có Lofted Pass, Set Piece Taking, Curl cao.", en: "During a real set piece you can still change the taker with {{Select|View}}. `Set Piece Taking` is separate from overall: a high-rated player isn’t always a good taker. Corner takers want high Lofted Pass, Set Piece Taking and Curl." } },
-        { t: "go", go: "setpiece:0", icon: "🚩", text: { vi: "Chiến thuật bóng chết bằng D-pad: xem tab Bóng cố định", en: "Set-piece tactics on the D-pad: see the Set pieces tab" } }
+        { t: "go", go: "setpiece:0", icon: "🚩", text: { vi: "Chiến thuật bóng cố định bằng D-pad: xem tab Bóng cố định", en: "Set-piece tactics on the D-pad: see the Set pieces tab" } }
       ],
       src: ["rigged", "pmTac", "pmCorner", "mgwSet"]
     }
@@ -77,7 +77,7 @@ GD_DATA.gp3 = {
 GD_DATA.gp4 = {
   icon: "🛠️", num: 4,
   short: "Support Settings",
-  title: "Support Settings",
+  title: { vi: "Support Settings (cài đặt hỗ trợ)", en: "Support Settings" },
   lead: { vi: "Cài đặt hỗ trợ trước trận, chuyển Preset, bẫy việt vị và thay người tự động.", en: "Pre-match helpers, Preset switching, offside trap and auto substitutions." },
   secs: [
     {
@@ -130,7 +130,7 @@ GD_DATA.gp4 = {
 GD_DATA.gp5 = {
   icon: "💾", num: 5,
   short: "Data Management",
-  title: "Data Management",
+  title: { vi: "Data Management (lưu và nạp)", en: "Data Management" },
   lead: { vi: "Lưu, nạp và đặt lại chiến thuật.", en: "Save, load and reset tactics." },
   secs: [
     {
@@ -172,10 +172,11 @@ GD_DATA.gp6 = {
       icon: "📝", title: { vi: "Ghi chú", en: "Notes" },
       blocks: [
         { t: "list", items: [
-          { icon: "🎚️", text: { vi: "Mức càng cao, cầu thủ càng đứng ở vị trí tấn công. Đổi được cả trong lúc bóng chết.", en: "The higher the level, the more attacking the positions. Works even during set pieces." } },
+          { icon: "🎚️", text: { vi: "Mức càng cao, cầu thủ càng đứng ở vị trí tấn công. Đổi được cả khi đang chờ đá bóng cố định.", en: "The higher the level, the more attacking the positions. Works even during set pieces." } },
           { icon: "⏳", text: { vi: "Chỉ dùng mức cực đoan (toàn tấn công / toàn phòng ngự) trong 10–15 phút cuối.", en: "Use the extremes (all-out attack / defence) only in the last 10–15 minutes." } },
           { icon: "⬅️", text: { vi: "Khi phòng ngự, giữ D-pad ← để kéo cả hàng thủ lùi về.", en: "When defending, hold D-pad ← to drop the whole back line." } }
         ] },
+        { t: "go", go: "level:0", icon: "🎚️", text: { vi: "Chỉ báo 5 vạch và từng mức: tab Mức dâng cao", en: "The 5 bars and each level: Attack Level tab" } },
         { t: "warn", title: { vi: "Bẫy việt vị thủ công", en: "Manual offside trap" }, text: { vi: "Các nguồn ghi khác nhau: PES Mastery nói bấm đúp hướng phía trước, hướng dẫn bàn phím Steam ghi D-pad →. Hãy kiểm tra menu Controls trong game.", en: "Sources disagree: PES Mastery says double-tap forward, the Steam keyboard guide says D-pad →. Check the in-game Controls menu." } }
       ],
       src: ["pursuant", "wepesTips", "pmTac", "steam"]
@@ -185,7 +186,7 @@ GD_DATA.gp6 = {
 
 GD_DATA.gp7 = {
   icon: "🚫", num: 7,
-  short: { vi: "Không có trong PES 2021", en: "Not in PES 2021" },
+  short: { vi: "Không có", en: "Not included" },
   title: { vi: "Những thứ không có trong Game Plan PES 2021", en: "What the PES 2021 Game Plan doesn’t have" },
   lead: { vi: "Người mới hay đọc bài cũ hoặc bài eFootball đời sau và đi tìm các mục không tồn tại.", en: "Beginners often read older or later eFootball guides and look for items that don’t exist." },
   secs: [
@@ -206,8 +207,8 @@ GD_DATA.gp7 = {
 
 GD_DATA.gp8 = {
   icon: "🧪", num: 8,
-  short: { vi: "Ví dụ & checklist", en: "Examples & checklist" },
-  title: { vi: "Ví dụ cấu hình hoàn chỉnh & danh sách kiểm tra", en: "Complete setups & checklist" },
+  short: { vi: "Ví dụ mẫu", en: "Examples" },
+  title: { vi: "Ví dụ cấu hình và danh sách kiểm tra", en: "Example setups and checklist" },
   lead: { vi: "Minh họa dựa trên nguyên tắc từ các nguồn, không phải thông số chính thức. Hãy thử và điều chỉnh theo đội của bạn.", en: "Illustrations based on the sources’ principles, not official values. Test and adapt to your team." },
   secs: [
     {
@@ -267,7 +268,7 @@ GD_DATA.gp8 = {
           { vi: "Chọn tối đa 4 Advanced Instructions và nhớ phím bật / tắt.", en: "Pick up to 4 Advanced Instructions and remember their toggles." },
           { vi: "Tạo Preset 2 (giữ tỷ số) và Preset 3 (đuổi tỷ số) bằng Copy Preset Tactics rồi chỉnh nhẹ.", en: "Build Preset 2 (protect) and Preset 3 (chase) with Copy Preset Tactics, then tweak." },
           { vi: "Đặt người đá phạt (xa, gần, người thứ hai), phạt góc trái / phải, phạt đền.", en: "Set free-kick takers (long, short, second), left / right corners, penalties." },
-          { vi: "Chọn tối đa 3 người dâng lên trong bóng chết.", en: "Pick up to 3 set-piece runners." },
+          { vi: "Chọn tối đa 3 người dâng lên khi có bóng cố định.", en: "Pick up to 3 set-piece runners." },
           { vi: "Quyết định Auto Offside Trap, Auto Substitution, Auto Change Preset Tactics.", en: "Decide on Auto Offside Trap, Auto Substitution, Auto Change Preset Tactics." },
           { vi: "Trong trận: cài Mark Settings cho ngôi sao đối phương.", en: "In-match: set Mark Settings on the opponent’s star." }
         ] }
@@ -277,9 +278,9 @@ GD_DATA.gp8 = {
 };
 
 GD_DATA.gp9 = {
-  icon: "📚", num: null,
+  icon: "📚", ref: true,
   short: { vi: "Nguồn", en: "Sources" },
-  title: { vi: "Nguồn tham khảo Game Plan", en: "Game Plan sources" },
+  title: { vi: "Nguồn tham khảo", en: "Sources" },
   lead: { vi: "Tên menu có thể khác đôi chút tùy ngôn ngữ và nền tảng.", en: "Menu names may differ slightly by language and platform." },
   secs: [
     {

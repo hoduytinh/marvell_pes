@@ -1,14 +1,13 @@
-// Guide data: Set pieces tab (overview, Parts 1–5). Source: "Chiến thuật bóng chết PES 2021".
+// Guide data: Set pieces tab (header, parts 1–5). Source: "Chiến thuật bóng cố định PES 2021".
 window.GD_DATA = window.GD_DATA || {};
 
 GD_DATA.setpiece = {
   icon: "🚩", tab: { vi: "Bóng cố định", en: "Set pieces" },
-  kicker: { vi: "Chiến thuật bóng chết", en: "Set-piece tactics" },
-  title: { vi: "Chiến thuật bóng chết trong PES 2021", en: "Set-piece tactics in PES 2021" },
+  title: { vi: "Chiến thuật bóng cố định", en: "Set-piece tactics" },
   lead: { vi: "Phạt góc, đá phạt, phạt đền, ném biên, phát bóng và thủ môn phát lại: ý nghĩa, cách hoạt động trong game, cách dùng khi tấn công và phòng ngự.", en: "Corners, free kicks, penalties, throw-ins, goal kicks and keeper distribution: what they are, how they work in the game, and how to use them in attack and defence." },
   intro: [
     { t: "cards", cols: 4, items: [
-      { icon: "📘", title: { vi: "Điều khiển & lựa chọn", en: "Controls & options" }, badge: { vi: "tin cậy cao", en: "high" }, text: { vi: "Sách Konami PES 2019 / 2018. Danh sách phím PES 2021 của FIFPlay và Magic Game World trùng khớp, nên dùng chung (suy ra từ bản trước).", en: "Konami PES 2019 / 2018 manuals. The PES 2021 key lists from FIFPlay and Magic Game World match, so they are shared (inferred from earlier games)." } },
+      { icon: "📘", title: { vi: "Điều khiển và lựa chọn", en: "Controls and options" }, badge: { vi: "tin cậy cao", en: "high" }, text: { vi: "Sách Konami PES 2019 / 2018. Danh sách phím PES 2021 của FIFPlay và Magic Game World trùng khớp, nên dùng chung (suy ra từ bản trước).", en: "Konami PES 2019 / 2018 manuals. The PES 2021 key lists from FIFPlay and Magic Game World match, so they are shared (inferred from earlier games)." } },
       { icon: "🎓", title: { vi: "Mẹo vận dụng", en: "Practical tips" }, badge: { vi: "tham khảo", en: "guide" }, text: { vi: "PES Mastery (nhiều bài cho PES cũ hoặc eFootball), pes-news (PES 2017), Reddit.", en: "PES Mastery (many articles for older PES or eFootball), pes-news (PES 2017), Reddit." } },
       { icon: "🔎", title: { vi: "Ý nghĩa lựa chọn", en: "Option meanings" }, badge: { vi: "suy ra", en: "inferred" }, bad: true, text: { vi: "Khi nguồn chỉ có tên (Touchline, Runner From Deep…), ý nghĩa được suy ra từ tên. Hãy kiểm tra trong Training.", en: "When a source only gives the name (Touchline, Runner From Deep…), the meaning is inferred from it. Check in Training." } },
       { icon: "⚽", title: { vi: "Lý thuyết ngoài đời", en: "Real-life theory" }, badge: { vi: "lập luận", en: "reasoning" }, text: { vi: "Zonal, man-to-man, mixed ngoài đời chỉ là cơ sở lập luận, không phải bằng chứng về engine PES.", en: "Real-world zonal, man-to-man and mixed theory is only reasoning, not evidence about the PES engine." } }
@@ -23,34 +22,35 @@ GD_DATA.sp1 = {
   title: { vi: "Thiết lập trước trận (Game Plan)", en: "Pre-match setup (Game Plan)" },
   lead: { vi: "Người thực hiện, cầu thủ dâng lên và mức tấn công / phòng ngự.", en: "Takers, set-piece runners and the attack / defence level." },
   secs: [
-    { num: "1.1", icon: "👟", title: { vi: "Người thực hiện bóng chết", en: "Set-piece takers" }, blocks: [
+    { num: "1.1", icon: "👟", title: { vi: "Người thực hiện bóng cố định", en: "Set-piece takers" }, blocks: [
       { t: "p", text: { vi: "Đặt ở Game Plan › `Player Settings`: Long FK Taker, Short FK Taker, FK Taker 2, Left CK Taker, Right CK Taker, PK Taker.", en: "Set in Game Plan › `Player Settings`: Long FK Taker, Short FK Taker, FK Taker 2, Left CK Taker, Right CK Taker, PK Taker." } },
-      { t: "table", head: [{ vi: "Loại bóng chết", en: "Set piece" }, { vi: "Chỉ số nên xem", en: "Stats to check" }, { vi: "Kỹ năng đáng có", en: "Useful skills" }, { vi: "Ghi chú", en: "Note" }], rows: [
+      { t: "table", head: [{ vi: "Loại bóng cố định", en: "Set piece" }, { vi: "Chỉ số nên xem", en: "Stats to check" }, { vi: "Kỹ năng đáng có", en: "Useful skills" }, { vi: "Ghi chú", en: "Note" }], rows: [
         [{ vi: "🚩 Phạt góc", en: "🚩 Corner" }, "Lofted Pass, Set Piece Taking, Curl", "`Pinpoint Crossing`, `Weighted Pass`, `Outside Curler`", { vi: "Bóng đáp đúng khu vực phụ thuộc vào chuyền bổng.", en: "Accurate delivery depends on lofted passing." }],
         [{ vi: "🎯 Đá phạt xa", en: "🎯 Long FK" }, "Set Piece Taking, Curl, Kicking Power", "`Long Range Drive`, `Knuckle Shot`, `Dipping Shot`, `Outside Curler`", { vi: "Cần lực nhiều hơn.", en: "Needs more power." }],
         [{ vi: "🥅 Đá phạt gần", en: "🥅 Short FK" }, "Set Piece Taking, Curl, Kicking Power", "`Knuckle Shot`, `Dipping Shot`", { vi: "Độ chính xác quan trọng hơn lực.", en: "Accuracy matters more than power." }],
         [{ vi: "⚪ Phạt đền", en: "⚪ Penalty" }, "Set Piece Taking, Kicking Power", "`Penalty Specialist`", { vi: "Chọn người điềm tĩnh, chỉ số tốt.", en: "Pick a calm player with good stats." }]
       ] },
       { t: "cards", cols: 3, items: [
-        { icon: "🔄", title: { vi: "Đổi người trong trận", en: "Change in-match" }, text: { vi: "Bấm {{Select|View}} trước khi đá. Chỉ số hiện ra là chỉ số bóng chết, khác Overall; đá phạt xa và gần cũng khác nhau.", en: "Press {{Select|View}} before the kick. The stats shown are set-piece stats, not Overall; long and short FK differ too." } },
+        { icon: "🔄", title: { vi: "Đổi người trong trận", en: "Change in-match" }, text: { vi: "Bấm {{Select|View}} trước khi đá. Chỉ số hiện ra là chỉ số bóng cố định, khác Overall; đá phạt xa và gần cũng khác nhau.", en: "Press {{Select|View}} before the kick. The stats shown are set-piece stats, not Overall; long and short FK differ too." } },
         { icon: "🦶", title: { vi: "Hai chân thuận khác nhau", en: "Two different feet" }, text: { vi: "Chân phải thường cong bóng sang trái, và ngược lại. `Outside Curler` đá được cả hai hướng.", en: "A right-footer usually curls it left, and vice versa. `Outside Curler` can do both." } },
         { icon: "↪️", title: "Inswing / outswing", text: { vi: "Chân thuận người đá phạt góc quyết định: cong ra xa thủ môn là outswing, cong vào phía thủ môn là inswing.", en: "The corner taker's foot decides: curling away from the keeper is outswing, towards him is inswing." } }
       ] }
     ], src: ["pmCorner", "pmFkE", "pmFkOld", "pmPen", "konSet"] },
-    { num: "1.2", icon: "🦒", title: "Players to Join Attack", blocks: [
+    { num: "1.2", icon: "🦒", title: { vi: "Players to Join Attack (người dâng lên)", en: "Players to Join Attack" }, blocks: [
       { t: "list", items: [
         { icon: "3️⃣", text: { vi: "Tối đa **3** cầu thủ ngoài sân, tự chạy lên vòng cấm khi có phạt góc hoặc đá phạt, không cần kích hoạt.", en: "Up to **3** outfield players who run into the box automatically on corners and free kicks, no trigger needed." } },
         { icon: "🗼", text: { vi: "Chọn trung vệ hoặc cầu thủ cao, mạnh, đánh đầu tốt. Cần bàn cuối trận thì gửi nhiều hơn.", en: "Pick CBs or tall, strong, good headers. Chasing a goal late? Send more." } }
       ] },
       { t: "warn", title: { vi: "Cái giá", en: "The cost" }, text: { vi: "Những người này không còn ở vị trí phòng ngự khi mất bóng. pes-news (PES 2017) nói mỗi người dâng lên thì một người khác lùi lại để cân bằng; chưa kiểm chứng.", en: "They are out of position if you lose the ball. pes-news (PES 2017) says each player sent forward makes another drop back for balance; unverified." } }
     ], src: ["pmTac", "pnCorner"] },
-    { num: "1.3", icon: "🎚️", title: "Attack/Defence Level", blocks: [
+    { num: "1.3", icon: "🎚️", title: { vi: "Attack/Defence Level (mức tấn công / phòng ngự)", en: "Attack/Defence Level" }, blocks: [
       { t: "key", text: { vi: "Konami: mức này ảnh hưởng số cầu thủ đứng sẵn trước khung thành khi phạt góc. Đổi bằng cách **bấm đúp** {{D-pad ↑}} hoặc {{D-pad ↓}} trong trận.", en: "Konami: this level changes how many players wait in front of goal at corners. Change it by **double-tapping** {{D-pad ↑}} or {{D-pad ↓}} in-match." } },
       { t: "options", items: [
         { icon: "⚔️", name: { vi: "Khi tấn công", en: "Attacking" }, text: { vi: "Mức càng cao, càng nhiều cầu thủ vào vòng cấm. CF, LWF, RWF luôn ở trong; trung vệ thường ở gần vạch giữa sân trừ khi đặt mức tấn công cao nhất.", en: "The higher the level, the more players in the box. CF, LWF, RWF are always in; CBs usually stay near halfway unless you pick the most attacking level." }, fit: { vi: "Cần bàn thắng.", en: "You need a goal." } },
         { icon: "🛡️", name: { vi: "Khi phòng ngự", en: "Defending" }, text: { vi: "Mức giữa: vừa phòng thủ vừa sẵn sàng phản công. Mức tấn công càng cao, càng ít người trong vòng cấm; cao nhất thì một trung vệ đứng ở vạch giữa sân. Mức thấp nhất: gần như cả đội vào vòng cấm, chỉ tiền đạo đứng ngoài.", en: "Middle: defend and stay ready to counter. More attacking means fewer in the box; at the top a CB waits at halfway. Lowest: nearly everyone in the box, only forwards outside." }, fit: { vi: "Bảo toàn tỷ số trước phạt góc đối thủ.", en: "Protecting a lead against a corner." } }
       ] },
-      { t: "note", text: { vi: "Mô tả chi tiết từ pes-news (PES 2017), coi là tham khảo. Nhớ đưa về mức giữa sau pha bóng chết để khỏi hở hàng thủ.", en: "Details from pes-news (PES 2017); treat as a reference. Reset to the middle level after the set piece so the defence isn't exposed." } }
+      { t: "note", text: { vi: "Mô tả chi tiết từ pes-news (PES 2017), coi là tham khảo. Nhớ đưa về mức giữa sau pha bóng cố định để khỏi hở hàng thủ.", en: "Details from pes-news (PES 2017); treat as a reference. Reset to the middle level after the set piece so the defence isn't exposed." } },
+      { t: "go", go: "level:2", icon: "🎚️", text: { vi: "Từng mức làm gì: Mức dâng cao, Phần 3", en: "What each level does: Attack Level, Part 3" } }
     ], src: ["konSet", "rs101", "pnCorner", "pnDef"] },
     { num: "1.4", icon: "✅", title: { vi: "Kiểm tra trước trận", en: "Pre-match checklist" }, blocks: [
       { t: "check", items: [
@@ -58,7 +58,7 @@ GD_DATA.sp1 = {
         { vi: "Đặt người đá phạt góc trái và phải để bóng cong theo hướng bạn muốn (mục 2.3).", en: "Set left and right corner takers so the ball curls the way you want (see 2.3)." },
         { vi: "Chọn người đá phạt đền.", en: "Pick the penalty taker." },
         { vi: "Chọn 1–3 cầu thủ cao, đánh đầu tốt cho Players to Join Attack.", en: "Pick 1–3 tall, good headers for Players to Join Attack." },
-        { vi: "Tập các lựa chọn chiến thuật trong Training trước (bóng chết rất khó, cần luyện).", en: "Practise the options in Training first (set pieces are hard and need practice)." }
+        { vi: "Tập các lựa chọn chiến thuật trong Training trước (bóng cố định rất khó, cần luyện).", en: "Practise the options in Training first (set pieces are hard and need practice)." }
       ] }
     ], src: ["rs101"] }
   ]
