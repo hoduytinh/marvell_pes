@@ -74,6 +74,20 @@
       bindNoteDialogEvents();
     }
     window.showNoteDialog = showNoteDialog;
+    // Header bar is icon-only: a label's leading emoji, else one picked from its words (full label = tooltip).
+    function hdrIcon(label, def) {
+      var s = String(label || '').trim();
+      var m = s.match(/^(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)/u);
+      if (m) return m[1];
+      var k = s.toLowerCase();
+      if (/luật|rule/.test(k)) return '📜';
+      if (/thông báo|announce|notice|news|tin/.test(k)) return '📢';
+      if (/cập nhật|update/.test(k)) return '🔄';
+      if (/hướng dẫn|cách|guide|how|help/.test(k)) return '❓';
+      if (/lịch|schedule|calendar/.test(k)) return '📅';
+      if (/home|trang chủ/.test(k)) return '🏠';
+      return def;
+    }
     function updateCustomLinks() {
       var wrap = $('customLinks');
       if (!wrap) return;
@@ -86,8 +100,8 @@
         btnWrap.style.alignItems = 'center';
         var btn = document.createElement('button');
         btn.className = 'primary';
-        btn.textContent = note.label || 'Note';
-        btn.title = 'Ghi chú';
+        btn.textContent = hdrIcon(note.label, '📝');
+        btn.title = note.label || 'Note';
         btn.style.marginRight = '2px';
         btn.onclick = function(e) {
           if (typeof window.showNoteDialog === 'function') {
@@ -127,8 +141,8 @@
         var btnHome = document.createElement('button');
         btnHome.id = 'btnHome';
         btnHome.className = homeLink ? 'primary' : 'ghost';
-        btnHome.textContent = homeLabel || 'Home';
-        btnHome.title = homeLink;
+        btnHome.textContent = hdrIcon(homeLabel, '🏠');
+        btnHome.title = (homeLabel || 'Home') + (homeLink ? ' — ' + homeLink : '');
         btnHome.style.marginRight = '2px';
         btnHome.onclick = function(e) {
           if (isAdminUser()) {
@@ -174,8 +188,8 @@
         btnWrap.style.alignItems = 'center';
         var btn = document.createElement('button');
         btn.className = link.url ? 'primary' : 'ghost';
-        btn.textContent = link.label || 'Link';
-        btn.title = link.url;
+        btn.textContent = hdrIcon(link.label, '🔗');
+        btn.title = (link.label || 'Link') + (link.url ? ' — ' + link.url : '');
         btn.style.marginRight = '2px';
         btn.onclick = function(e) {
           if (isAdminUser()) {

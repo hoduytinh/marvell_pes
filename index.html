@@ -58,14 +58,14 @@
     <div class="container header-bar">
       <div class="brand">
         <span id="leagueLogo" class="logo" title="Logo giải"></span>
-        <h1><span id="brandName" class="no-i18n">Marvell Pes Club</span> <span id="seasonTitle" class="muted"></span><span id="dashTitle" class="muted dash-title">— 📊 Dashboard</span><span id="autoTitle" class="muted auto-title no-i18n">— 🤖 Auto</span></h1>
+        <h1><span id="brandName" class="no-i18n">Marvell Pes Club</span> <span id="seasonTitle" class="muted"></span><span id="dashTitle" class="muted dash-title">— 📊 Dashboard</span><span id="autoTitle" class="muted auto-title no-i18n">— 🤖 Auto</span><span id="guideTitle" class="muted guide-title no-i18n">— 📖 Guide</span></h1>
       </div>
       <div class="right header-actions">
   <span id="customLinks"></span>
 
   <!-- Nhóm: Mùa giải -->
   <details class="hmenu adminOnly hidden">
-    <summary class="ghost">🏆 Mùa giải</summary>
+    <summary class="ghost" title="Mùa giải">🏆</summary>
     <div class="hmenu-panel">
         <button id="btnNewSeason" class="primary">Mùa mới</button>
         <button id="btnReorderSeasons" class="ghost">⇅ Sắp xếp</button>
@@ -79,7 +79,7 @@
 
   <!-- Nhóm: Đội & Logo -->
   <details class="hmenu adminOnly hidden">
-    <summary class="ghost">👥 Đội &amp; Logo</summary>
+    <summary class="ghost" title="Đội &amp; Logo">👥</summary>
     <div class="hmenu-panel">
         <button id="btnLogo" class="ghost">Logo giải</button>
         <button id="btnTeamCount" class="ghost">Số đội</button>
@@ -91,7 +91,7 @@
 
   <!-- Nhóm: Dữ liệu -->
   <details class="hmenu adminOnly hidden">
-    <summary class="ghost">💾 Dữ liệu</summary>
+    <summary class="ghost" title="Dữ liệu">💾</summary>
     <div class="hmenu-panel">
         <button id="btnExportHTML" class="ghost" title="Tạo file HTML hoàn chỉnh với dữ liệu đã chọn">📤 Export Data</button>
         <button id="btnImportData" class="ghost" title="Nhập dữ liệu từ file HTML đã xuất">📥 Import Data</button>
@@ -102,7 +102,7 @@
 
   <!-- Nhóm: Cloud & Trang -->
   <details class="hmenu adminOnly hidden">
-    <summary class="ghost">☁️ Cloud &amp; Trang</summary>
+    <summary class="ghost" title="Cloud &amp; Trang">☁️</summary>
     <div class="hmenu-panel">
         <button id="btnAddLink" class="ghost">+Link</button>
         <button id="btnAddNote" class="ghost">+Note</button>
@@ -113,17 +113,19 @@
   </details>
 
   <!-- Thống kê (mọi người): mở trang thống kê toàn hệ thống -->
-  <button id="btnStatsPage" class="ghost">📊 Dashboard</button>
-  <button id="btnAdminFixtures" class="ghost hidden" data-perm="score submit" title="Tất cả trận chờ nhập kết quả của các giải chưa khóa">📝 Nhập kết quả</button>
-  <button id="btnAutoRemind" class="ghost hidden no-i18n" data-perm="remind">🤖 Auto</button>
+  <button id="btnStatsPage" class="ghost" title="Dashboard">📊</button>
+  <!-- 📖 Guide (features/guide.js): Cẩm nang PES 2021 -->
+  <button id="btnGuide" class="ghost no-i18n" title="Guide — PES 2021">📖</button>
+  <button id="btnAdminFixtures" class="ghost hidden" data-perm="score submit" title="Nhập kết quả">📝</button>
+  <button id="btnAutoRemind" class="ghost hidden no-i18n" data-perm="remind" title="Auto">🤖</button>
 
-  <span id="cloudSyncStatus" class="hidden" data-perm="edit score approve cards remind" title="Trạng thái đồng bộ" style="font-size:12px;padding:4px 8px;border-radius:4px;background:var(--card);border:1px solid var(--border);color:var(--muted);white-space:nowrap;">☁️ —</span>
-  <button id="btnAdmin" class="ghost">🔑 <span>Đăng nhập</span></button>
-  <button id="btnLang" class="ghost no-i18n" title="Language / Ngôn ngữ">🌐 EN</button>
+  <span id="cloudSyncStatus" class="hidden" data-perm="edit score approve cards remind" title="Trạng thái đồng bộ" style="font-size:14px;padding:4px 8px;border-radius:4px;background:var(--card);border:1px solid var(--border);color:var(--muted);white-space:nowrap;cursor:help">☁️</span>
+  <button id="btnAdmin" class="ghost" title="Đăng nhập">🔑</button>
+  <button id="btnLang" class="ghost no-i18n" title="Language / Ngôn ngữ">🌐</button>
   <select id="themeSel" title="Theme">
-    <option value="dark">Theme: Dark</option>
-    <option value="white">Theme: White</option>
-    <option value="blue" selected>Theme: Blue</option>
+    <option value="dark" title="Theme: Dark">🌙</option>
+    <option value="white" title="Theme: White">☀️</option>
+    <option value="blue" title="Theme: Blue" selected>🌊</option>
   </select>
   <select id="systemSel" class="no-i18n hidden" title="Hệ thống"></select>
   <select id="seasonSel" title="Chọn mùa"></select>
@@ -271,6 +273,9 @@
 
   <!-- 🤖 Auto page (features/auto-remind.js + auto-post.js): replaces the season view while open -->
   <main id="autoPage" class="container auto-page no-i18n" hidden></main>
+
+  <!-- 📖 Guide page (features/guide.js): Cẩm nang PES 2021, replaces the season view while open -->
+  <main id="guidePage" class="container guide-page no-i18n" hidden></main>
 
   <dialog id="teamDialog">
     <form method="dialog">
@@ -520,6 +525,7 @@
       load('assets/js/features/auto-weekly.js');
       load('assets/js/features/auto-ai.js');
       load('assets/js/features/teo-bot.js');
+      load('assets/js/features/guide.js');
       load('assets/js/features/pes-ranking.js');
       load('assets/js/features/ko-games.js');
       load('assets/js/features/player-links.js');

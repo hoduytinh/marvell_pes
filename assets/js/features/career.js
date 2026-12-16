@@ -1355,6 +1355,7 @@ function openStatsPage(tab, name, year){
   var host = $('statsPage');
   if(!host) return;
   if(typeof closeAutoPage === 'function') closeAutoPage(true);
+  if(typeof closeGuidePage === 'function') closeGuidePage(true);
   host.hidden = false;
   document.body.classList.add('page-stats');
   if(typeof pesSeasonSelSync === 'function') pesSeasonSelSync();

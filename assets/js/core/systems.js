@@ -189,13 +189,21 @@ function renderSystemSwitcher(){
     return !s.hidden || s.id === PES_SYSTEM_ID || canAccessSystem(s.id);
   });
   sel.innerHTML = '';
+  // Header shows the fixed label "System" (the current system is marked ✓ in the list).
+  var ph = document.createElement('option');
+  ph.value = '';
+  ph.textContent = 'System';
+  ph.disabled = true;
+  ph.hidden = true;
+  ph.selected = true;
+  sel.appendChild(ph);
   list.forEach(function(s){
     var o = document.createElement('option');
     o.value = s.id;
-    o.textContent = (s.icon ? s.icon + ' ' : '') + s.name + (s.hidden ? ' 🙈' : '');
-    if(s.id === PES_SYSTEM_ID) o.selected = true;
+    o.textContent = (s.id === PES_SYSTEM_ID ? '✓ ' : '') + (s.icon ? s.icon + ' ' : '') + s.name + (s.hidden ? ' 🙈' : '');
     sel.appendChild(o);
   });
+  sel.value = '';
   sel.classList.toggle('hidden', list.length < 2);
 }
 
@@ -213,6 +221,7 @@ function initSystems(){
     sel._pesWired = true;
     sel.addEventListener('change', function(){
       if(sel.value && sel.value !== PES_SYSTEM_ID) location.href = systemUrl(sel.value);
+      else sel.value = ''; // keep showing "System"
     });
   }
   var btn = $('btnSystems');

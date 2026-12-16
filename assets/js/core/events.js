@@ -448,11 +448,12 @@
       });
       
       // Picking another season always leaves the Dashboard / Auto page
-      $('seasonSel').addEventListener('change',function(){ if(!this.value) return; if(typeof closeStatsPage === 'function') closeStatsPage(true); if(typeof closeAutoPage === 'function') closeAutoPage(true); state.current=this.value; saveAll(); refreshAll(); window.scrollTo(0, 0) });
+      $('seasonSel').addEventListener('change',function(){ if(!this.value) return; if(typeof closeStatsPage === 'function') closeStatsPage(true); if(typeof closeAutoPage === 'function') closeAutoPage(true); if(typeof closeGuidePage === 'function') closeGuidePage(true); state.current=this.value; saveAll(); refreshAll(); window.scrollTo(0, 0) });
       // Re-picking the current season (no 'change') also leaves the Dashboard / Auto page
       $('seasonSel').addEventListener('reselect',function(){
         if(document.body.classList.contains('page-stats') && typeof closeStatsPage === 'function'){ closeStatsPage(); window.scrollTo(0, 0) }
         if(document.body.classList.contains('page-auto') && typeof closeAutoPage === 'function'){ closeAutoPage(); window.scrollTo(0, 0) }
+        if(document.body.classList.contains('page-guide') && typeof closeGuidePage === 'function'){ closeGuidePage(); window.scrollTo(0, 0) }
       });
       $('btnTeamCount').addEventListener('click',function(){ if(!ensureSeasonEditable()) return; var s=activeSeason(); $('editTeamCount').value=s.teamCount; var dlg=$('teamCountDialog'); if(dlg && typeof dlg.showModal==='function'){dlg.showModal()} else {dlg.setAttribute('open','open')} });
       $('applyTeamCount').addEventListener('click',function(){ if(!ensureSeasonEditable()) return; var s=activeSeason(); var n=clamp(parseInt($('editTeamCount').value,10)||s.teamCount,3,30); if(!confirm('Đổi số đội sẽ xoá mọi kết quả. Tiếp tục?')) return; s.teamCount=n; if(s.teams.length<n){ var add=Array.from({length:n-s.teams.length},function(_,i){return 'Team '+(s.teams.length+i+1)}); s.teams=s.teams.concat(add); s.teamColors=s.teamColors.concat(Array(n-s.teamColors.length).fill('#1b2550')); s.teamLogos=s.teamLogos.concat(Array(n-s.teamLogos.length).fill(DEFAULT_TEAM_LOGO)) } else if(s.teams.length>n){ s.teams=s.teams.slice(0,n); s.teamColors=s.teamColors.slice(0,n); s.teamLogos=s.teamLogos.slice(0,n) } s.rounds=generateFixtures(n); s.results={}; saveAll(); refreshSeasonUI() });

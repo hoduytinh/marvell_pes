@@ -456,12 +456,13 @@ function arSyncBtn(){
     return !!((s.autoPost && s.autoPost.on) || (s.autoNews && s.autoNews.on));
   });
   var bad = arCan() ? arBotIssues() : [];
-  var txt = '🤖 Auto ' + (on ? 'ON' : 'OFF') + (bad.length ? ' ⚠️' : '');
+  // Header bar is icon-only: ON/OFF shows as the green/red border, the state goes into the tooltip.
+  var txt = '🤖' + (bad.length ? '⚠️' : '');
   if(b.textContent !== txt) b.textContent = txt;
   b.classList.toggle('ar-on', on);
   b.classList.toggle('ar-off', !on);
   b.classList.toggle('ar-bad', bad.length > 0);
-  b.title = arL('Slack tự động: nhắc lịch, post vòng, PesNews', 'Slack automation: reminders, round posts, PesNews') +
+  b.title = '🤖 Auto ' + (on ? 'ON' : 'OFF') + ' — ' + arL('Slack tự động: nhắc lịch, post vòng, PesNews', 'Slack automation: reminders, round posts, PesNews') +
     bad.map(function(x){ return '\n⚠️ ' + x.b.name + ': ' + x.msg; }).join('');
 }
 
@@ -1003,6 +1004,7 @@ function openAutoRemind(){
   if(typeof aiReset === 'function') aiReset();
   document.querySelectorAll('dialog[open]').forEach(function(d){ try { d.close(); } catch(e){} });
   if(typeof closeStatsPage === 'function') closeStatsPage(true);
+  if(typeof closeGuidePage === 'function') closeGuidePage(true);
   if(arDlg !== host){
     host.addEventListener('click', arClick);
     host.addEventListener('change', arChange);

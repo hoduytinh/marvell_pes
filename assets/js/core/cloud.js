@@ -201,14 +201,16 @@
             : 'Tự động đồng bộ đang tắt. Nhấn để bật lại.';
         }
         if(!el) return;
+        // Header bar is icon-only: show the leading emoji, the full label goes into the tooltip.
+        var icon = function(t){ return String(t).split(' ')[0]; };
         if(!this.enabled) {
-          el.textContent = '⏸️ Sync tắt';
+          el.textContent = icon('⏸️ Sync tắt');
           el.style.color = 'var(--muted)';
           el.title = 'Đang tắt tự động đồng bộ lên server';
           return;
         }
         if(!this.pat && this.status !== 'loading' && typeof canWriteCloud === 'function' && canWriteCloud()) {
-          el.textContent = '⚠️ Chỉ lưu trên máy';
+          el.textContent = icon('⚠️ Chỉ lưu trên máy');
           el.style.color = '#f59e0b';
           el.title = 'Thiết bị này chưa có quyền ghi cloud: thay đổi chỉ lưu trên máy, không đồng bộ lên server';
           return;
@@ -221,13 +223,14 @@
           offline: '⚠️ Offline',
           error: '❌ Lỗi'
         };
-        el.textContent = labels[this.status] || this.status;
+        var label = labels[this.status] || this.status;
+        el.textContent = icon(label);
         var colorMap = {
           synced: '#10b981', loading: '#3b82f6', saving: '#3b82f6',
           offline: '#f59e0b', error: '#dc2626', idle: 'var(--muted)'
         };
         el.style.color = colorMap[this.status] || 'var(--muted)';
-        el.title = this.statusText || ('Cloud sync: ' + this.status);
+        el.title = this.statusText || label;
       },
 
       // Returns Promise<stateObject|null>

@@ -51,6 +51,11 @@
     'Bấm vào trận để nhập tỉ số': 'Click a match to enter the score',
     'Bấm vào trận để xem chi tiết': 'Click a match for details',
     '👥 Đội & Logo': '👥 Teams & Logos',
+    // Icon-only header bar: menu tooltips
+    'Mùa giải': 'Seasons',
+    'Đội & Logo': 'Teams & Logos',
+    'Dữ liệu': 'Data',
+    'Cloud & Trang': 'Cloud & Page',
     '💾 Dữ liệu': '💾 Data',
     '☁️ Cloud & Trang': '☁️ Cloud & Page',
     'Mùa mới': 'New Season',
@@ -1186,8 +1191,8 @@
       }
     }
     btn.classList.add('no-i18n');
-    btn.title = lang === 'en' ? 'Chuyển sang Tiếng Việt' : 'Switch to English';
-    btn.textContent = lang === 'en' ? '🌐 EN' : '🌐 VI';
+    btn.title = lang === 'en' ? 'Language: English — Chuyển sang Tiếng Việt' : 'Ngôn ngữ: Tiếng Việt — Switch to English';
+    btn.textContent = '🌐';
     if (!btn.getAttribute('data-i18n-wired')) {
       btn.setAttribute('data-i18n-wired', '1');
       btn.addEventListener('click', function () {

@@ -153,21 +153,11 @@ function updateAuthButton(){
   var b = $('btnAdmin');
   if(!b) return;
   var a = authSession();
-  b.textContent = '';
-  if(a){
-    b.appendChild(document.createTextNode('👤 '));
-    var s = document.createElement('span');
-    s.className = 'no-i18n';
-    s.textContent = a.u;
-    b.appendChild(s);
-    b.title = 'Đăng xuất';
-  } else {
-    b.appendChild(document.createTextNode('🔑 '));
-    var l = document.createElement('span');
-    l.textContent = 'Đăng nhập';
-    b.appendChild(l);
-    b.title = 'Đăng nhập';
-  }
+  // Header bar is icon-only: the user name / action goes into the tooltip (no-i18n: title built per language here).
+  var en = (function(){ try { return localStorage.getItem('pesLang') !== 'vi'; } catch(e){ return true; } })();
+  b.classList.add('no-i18n');
+  b.textContent = a ? '👤' : '🔑';
+  b.title = a ? '👤 ' + a.u + ' — ' + (en ? 'Log out' : 'Đăng xuất') : (en ? 'Login' : 'Đăng nhập');
 }
 
 // ---------- Crypto helpers ----------

@@ -45,9 +45,8 @@
     if(!el) return;
     if(dead || (online == null && visits == null)){ el.hidden = true; return; }
     var fmt = function(n){ return Number(n || 0).toLocaleString('vi-VN'); };
-    el.innerHTML = '<span class="vs-dot"></span>' + fmt(Math.max(1, online || 0)) + ' ' + L('đang xem', 'online') +
-      ' · ' + fmt(visits) + ' ' + L('lượt truy cập', 'visits');
-    el.title = L('Số người đang xem trang / tổng lượt truy cập', 'People viewing now / total visits');
+    el.innerHTML = '<span class="vs-dot"></span>' + fmt(Math.max(1, online || 0)) + ' · 👁️ ' + fmt(visits);
+    el.title = L('Đang xem: ', 'Online: ') + fmt(Math.max(1, online || 0)) + ' · ' + L('Lượt truy cập: ', 'Visits: ') + fmt(visits);
     el.hidden = false;
   }
 
