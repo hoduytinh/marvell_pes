@@ -66,24 +66,10 @@ GD_DATA.gp3 = {
           { icon: "⚪", title: "PK Taker", text: { vi: "Người đá phạt đền trong thời gian thi đấu.", en: "Penalty taker during play." }, tip: "`Penalty Specialist`" },
           { icon: "🦒", title: "Players to Join Attack", badge: "max 3", text: { vi: "Tối đa 3 cầu thủ (không riêng hậu vệ) tự dâng lên trong bóng chết.", en: "Up to 3 outfield players (not only defenders) who join set-piece attacks." }, tip: { vi: "Chọn trung vệ cao, đánh đầu tốt; cuối trận cần bàn thì chọn nhiều hơn.", en: "Tall CBs with good headers; add more late when chasing a goal." } }
         ] },
-        { t: "tip", text: { vi: "Lúc đá phạt thật vẫn đổi được người sút bằng {{Select|View}}. Chỉ số `Set Piece Taking` khác chỉ số tổng: cầu thủ tổng cao chưa chắc đá phạt giỏi. Người đá phạt góc nên có Lofted Pass, Set Piece Taking, Curl cao.", en: "During a real set piece you can still change the taker with {{Select|View}}. `Set Piece Taking` is separate from overall: a high-rated player isn’t always a good taker. Corner takers want high Lofted Pass, Set Piece Taking and Curl." } }
+        { t: "tip", text: { vi: "Lúc đá phạt thật vẫn đổi được người sút bằng {{Select|View}}. Chỉ số `Set Piece Taking` khác chỉ số tổng: cầu thủ tổng cao chưa chắc đá phạt giỏi. Người đá phạt góc nên có Lofted Pass, Set Piece Taking, Curl cao.", en: "During a real set piece you can still change the taker with {{Select|View}}. `Set Piece Taking` is separate from overall: a high-rated player isn’t always a good taker. Corner takers want high Lofted Pass, Set Piece Taking and Curl." } },
+        { t: "go", go: "setpiece:0", icon: "🚩", text: { vi: "Chiến thuật bóng chết bằng D-pad: xem tab Bóng cố định", en: "Set-piece tactics on the D-pad: see the Set pieces tab" } }
       ],
       src: ["rigged", "pmTac", "pmCorner", "mgwSet"]
-    },
-    {
-      num: "3.2", icon: "✚", title: { vi: "Chiến thuật bóng chết bằng D-pad", en: "Set-piece tactics on the D-pad" },
-      blocks: [
-        { t: "dpad", groups: [
-          { icon: "⚔️", title: { vi: "Tấn công", en: "Attacking" }, up: "Dash / Touchline", down: "Far target / 6-yard box / Runner from deep", left: "Dash and hold / Two options", right: "Target man" },
-          { icon: "🛡️", title: { vi: "Phòng ngự (kèm người)", en: "Defending (marking)" }, rows: [
-            ["← ↑", { vi: "Mixed (hỗn hợp)", en: "Mixed" }],
-            ["← ←", { vi: "Man-to-man (kèm người)", en: "Man-to-man" }],
-            ["← →", { vi: "Zonal (kèm khu vực)", en: "Zonal" }]
-          ] }
-        ] },
-        { t: "note", text: { vi: "Phòng ngự: bấm ← trước rồi bấm hướng thứ hai.", en: "Defending: press ← first, then the second direction." } }
-      ],
-      src: ["mgwSet"]
     }
   ]
 };

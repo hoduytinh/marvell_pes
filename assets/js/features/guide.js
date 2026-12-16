@@ -1,10 +1,10 @@
-// 📖 Guide page: PES 2021 handbook for new players + player attributes + player form + the Game Plan menu explained, Vietnamese / English.
+// 📖 Guide page: PES 2021 handbook for new players + player attributes + player form + the Game Plan menu explained + set pieces, Vietnamese / English.
 // Content = structured blocks in assets/js/features/guide-data/*.js (lazy-loaded on first open, window.GD_DATA.<key>);
 // this file renders them with rich components (controller map, formation pitches, sliders, option cards, key combos…).
 // Text values: plain string (same in both languages) or { vi, en }. Inline markup: **bold**, `menu term`,
 // {{PS keys|Xbox keys}} or {{keys}} (button chips), [[a-b]] (1–10 range bar), [label](https://…).
-var GD_FILES = ['hb-1', 'hb-2', 'hb-3', 'st-1', 'st-2', 'fm-1', 'fm-2', 'gp-1', 'gp-2'];
-var GD_ORDER = ['gameplay', 'skills', 'stats', 'form', 'tactics', 'gameplan', 'tricks', 'pro', 'sources'];
+var GD_FILES = ['hb-1', 'hb-2', 'hb-3', 'st-1', 'st-2', 'fm-1', 'fm-2', 'gp-1', 'gp-2', 'sp-1', 'sp-2'];
+var GD_ORDER = ['gameplay', 'skills', 'stats', 'form', 'tactics', 'gameplan', 'setpiece', 'tricks', 'pro', 'sources'];
 var GD_TAB_KEY = 'pesGuideTab', GD_SUB_KEY = 'pesGuideSub';
 var gdLoading = null, gdErr = '', gdQuery = '';
 var gdTab = (function(){
@@ -94,7 +94,31 @@ var GD_SRC = {
   pmTop: ['PES Mastery · Boost performance', 'https://pesmastery.com/top-performance/'],
   pmMyclub: ['PES Mastery · myClub guide', 'https://pesmastery.com/pes-myclub-guide/'],
   opsMl: ['Operation Sports · ML development', 'https://www.operationsports.com/pes-2020-master-league-player-development-guide/'],
-  evoForm: ['Evo-Web · Form arrows (PES 2021)', 'https://evoweb.uk/threads/form-arrows-and-stats-discussion-pes-2021.87913/']
+  evoForm: ['Evo-Web · Form arrows (PES 2021)', 'https://evoweb.uk/threads/form-arrows-and-stats-discussion-pes-2021.87913/'],
+  konSet: ['Konami manual (PES 2019) · Set Pieces', 'https://dds.konami.com/games/manual/pes2019/PS4/en/control_set.html'],
+  konSet18: ['Konami manual (PES 2018) · Set Pieces', 'https://www.konami.com/wepes/2018/manual/ps4/en/control_set.html'],
+  fifCtl: ['FIFPlay · PES 2021 Controls', 'https://www.fifplay.com/pes-2021-controls/'],
+  pmCornerOld: ['PES Mastery · Corners (PES 2015)', 'https://pesmastery.com/pes-corner-kick-tutorial/'],
+  pmCornerDef: ['PES Mastery · Corner defending', 'https://pesmastery.com/pes-corner-defending/'],
+  pmFkE: ['PES Mastery · Free kicks (eFootball)', 'https://pesmastery.com/efootball-freekick-tutorial/'],
+  pmFkOld: ['PES Mastery · Free kicks', 'https://pesmastery.com/pes-free-kick-tutorial/'],
+  pmPen: ['PES Mastery · Penalties', 'https://pesmastery.com/pes-penalty-kick-tutorial/'],
+  pmGoalKick: ['PES Mastery · Goal kick', 'https://pesmastery.com/goal-kick/'],
+  pmGk: ['PES Mastery · Goalkeeping', 'https://pesmastery.com/pes-goal-keeping-tutorial/'],
+  pmThrow: ['PES Mastery · Throw in', 'https://pesmastery.com/throw-in/'],
+  pnCorner: ['pes-news · Corner kicks (PES 2017)', 'http://pes-news.com/corner-kick-tutorial/'],
+  pnDef: ['pes-news · Defending corners (PES 2017)', 'http://pes-news.com/defending-corners-tutorial/'],
+  mgwGk: ['Magic Game World · Goalkeeper', 'https://www.magicgameworld.com/pes-2021-how-to-control-the-goalkeeper/'],
+  pexThrow: ['PES Expert · Throw-ins (PES 2017)', 'https://pesexpert.wordpress.com/2016/10/22/video-pes-2017-tutorial-how-to-score-goals-from-throw-ins/'],
+  neoThrow: ['Neoseeker · Long Throw', 'https://pes.neoseeker.com/wiki/Long_Throw'],
+  tfaCorner: ['Total Football Analysis · Defending corners', 'https://totalfootballanalysis.com/set-piece-analysis/comparing-the-different-defending-strategies-during-corners-set-piece-analysis-tactics'],
+  mbpCorner: ['MBP Coaches School · Corner defending', 'https://mbpschool.com/en/the-3-types-of-defending-on-corner-kicks/'],
+  pitchNotes: ['Pitch Notes · Zonal or man', 'https://kiseo.top/blog/before-you-pick-zonal-or-man-read-this-corner-breakdown'],
+  coachBoard: ['CoachBoard · Corner routines', 'https://www.coachboard.app/library/football/corner-kick-routines'],
+  scwThrow: ['Soccer Coach Weekly · Short throw-ins', 'https://www.soccercoachweekly.net/practice-plans/feet-first-short-throw-ins/'],
+  wepesCorner: ['r/WEPES · corners in PES 2021', 'https://www.reddit.com/r/WEPES/comments/j4u8cm/best_way_to_score_a_corner_with_pes_2021_seem/'],
+  wepesExploit: ['r/WEPES · corner exploit', 'https://www.reddit.com/r/WEPES/comments/kbiz7z/how_to_defend_against_this_corner_kick_exploit/'],
+  wepesFkDef: ['r/WEPES · defending free kicks', 'https://www.reddit.com/r/WEPES/comments/f0kqog/how_can_i_defend_free_kicks/']
 };
 
 // ---------- Language / text (same as the whole site: i18n.js 'pesLang') ----------
@@ -107,7 +131,7 @@ function gdT(x){ return gdIsT(x) ? (gdLang() === 'en' && x.en != null ? x.en : x
 function gdEsc(s){ return escapeHtml(String(s == null ? '' : s)); }
 
 // Searchable text of any data node (current language); layout keys are skipped.
-var GD_SKIP = { t: 1, icon: 1, fig: 1, go: 1, c: 1, src: 1, side: 1, cols: 1, flag: 1, f: 0, lv: 1, mul: 1, on: 1, best: 1 };
+var GD_SKIP = { t: 1, icon: 1, fig: 1, go: 1, c: 1, src: 1, side: 1, cols: 1, flag: 1, f: 0, lv: 1, mul: 1, on: 1, best: 1, at: 1, pw: 1, from: 1 };
 function gdTxt(x){
   if(x == null) return '';
   if(typeof x === 'string' || typeof x === 'number') return String(x);
@@ -465,6 +489,36 @@ GD_R.dpad = function(b, q){
         '<div class="gd-dp-c">✚</div><div class="gd-dp-r"><kbd class="gd-k gd-dir">→</kbd>' + gdIn(g.right) + '</div><div class="gd-dp-d"><kbd class="gd-k gd-dir">↓</kbd>' + gdIn(g.down) + '</div></div>';
     return '<div class="gd-dp-card"><div class="gd-dp-h">' + g.icon + ' ' + gdIn(g.title) + '</div>' + body + '</div>';
   }).join('') + '</div>');
+};
+// Numbered spots on a set-piece figure: {fig:'box'|'goal', from:[x,y] (delivery point), items:[{at:[x,y] | [[x,y],…], label, text, pw: 0–1 | [a,b], pwl}]}
+function gdSpotSvg(b){
+  var goal = b.fig === 'goal', h = goal ? 46 : 64, inner = '';
+  b.items.forEach(function(it, i){
+    var pts = Array.isArray(it.at[0]) ? it.at : [it.at];
+    pts.forEach(function(p){
+      if(b.from) inner += '<path class="gd-sp-tr" d="M' + b.from[0] + ' ' + b.from[1] + 'Q' + ((b.from[0] + p[0]) / 2).toFixed(1) + ' ' + (Math.max(b.from[1], p[1]) + 9) + ' ' + p[0] + ' ' + p[1] + '"/>';
+    });
+    pts.forEach(function(p){
+      inner += '<g class="gd-sp-m gd-sp-c' + (i % 6) + '"><circle cx="' + p[0] + '" cy="' + p[1] + '" r="4.2"/><text x="' + p[0] + '" y="' + (p[1] + 1.7) + '">' + (i + 1) + '</text></g>';
+    });
+  });
+  var bg = goal
+    ? '<rect class="gd-sp-sky" width="100" height="46" rx="3"/><rect class="gd-pt-bg" y="40" width="100" height="6"/><g class="gd-sp-net">' +
+      [20, 32, 44, 56, 68, 80].map(function(x){ return '<path d="M' + x + ' 5V40"/>'; }).join('') + [14, 23, 32].map(function(y){ return '<path d="M9 ' + y + 'H91"/>'; }).join('') +
+      '</g><path class="gd-sp-post" d="M8 41V4.5H92V41"/>'
+    : '<rect class="gd-pt-bg" width="100" height="64" rx="3"/><g class="gd-pt-ln"><path d="M2 6H98"/><rect x="44" y="2" width="12" height="4"/><rect x="36" y="6" width="28" height="8"/>' +
+      '<rect x="20" y="6" width="60" height="26"/><path d="M42.1 32A12 12 0 0 0 57.9 32"/><path d="M2 9A3 3 0 0 0 5 6"/></g><circle class="gd-sp-dot" cx="50" cy="23" r=".8"/>' +
+      (b.from ? '<path class="gd-sp-flag" d="M' + b.from[0] + ' ' + b.from[1] + 'V' + (b.from[1] - 5) + 'l3.5 1.3-3.5 1.3"/>' : '');
+  return '<svg class="gd-sp-svg" viewBox="0 0 100 ' + h + '" aria-hidden="true">' + bg + inner + '</svg>';
+}
+GD_R.spots = function(b, q){
+  var items = gdItems(b.items, q);
+  if(!items.length) return '';
+  return '<div class="gd-spots"><div class="gd-sp-fig">' + gdSpotSvg(b) + '</div><div class="gd-sp-ls">' + items.map(function(it){
+    var i = b.items.indexOf(it), pw = it.pw == null ? null : Array.isArray(it.pw) ? it.pw : [0, it.pw];
+    return '<div class="gd-sp-l"><span class="gd-sp-n gd-sp-c' + (i % 6) + '">' + (i + 1) + '</span><div><b>' + gdIn(it.label) + '</b>' + (it.text ? '<p>' + gdIn(it.text) + '</p>' : '') +
+      (pw ? '<div class="gd-sp-pw"><i><u style="margin-left:' + (pw[0] * 100).toFixed(0) + '%;width:' + ((pw[1] - pw[0]) * 100).toFixed(0) + '%"></u></i><small>🔋 ' + gdIn(it.pwl) + '</small></div>' : '') + '</div></div>';
+  }).join('') + '</div></div>';
 };
 // ---------- Player attributes ----------
 function gdPills(codes){

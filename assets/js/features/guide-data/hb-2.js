@@ -208,7 +208,8 @@ GD_DATA.tricks = {
           { icon: "🗼", text: { vi: "Điều khiển tiền đạo cao to chạy vào khoảng trống rồi mới tạt.", en: "Move the tall striker into space, then cross." } },
           { icon: "🃏", text: { vi: "Giả đá ngắn rồi tạt thẳng.", en: "Fake the short corner, then cross." } }
         ] },
-        { t: "tip", title: { vi: "Phạt đền", en: "Penalties" }, text: { vi: "Bật đường ngắm ({{R1|RB}}) khi luyện tập, quen rồi thì tắt đi.", en: "Turn on the aiming guide ({{R1|RB}}) in practice, then switch it off once comfortable." } }
+        { t: "tip", title: { vi: "Phạt đền", en: "Penalties" }, text: { vi: "Bật đường ngắm ({{R1|RB}}) khi luyện tập, quen rồi thì tắt đi.", en: "Turn on the aiming guide ({{R1|RB}}) in practice, then switch it off once comfortable." } },
+        { t: "go", go: "setpiece:0", icon: "🚩", text: { vi: "Chi tiết: tab Bóng cố định", en: "In depth: Set pieces tab" } }
       ],
       src: ["wepesFk", "mcGk", "pmFk", "steam", "pmCorner", "pmobCorner", "rs101"]
     },
