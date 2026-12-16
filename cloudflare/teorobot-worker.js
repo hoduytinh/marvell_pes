@@ -12,8 +12,8 @@
 //      MAX_PER_DAY      (Text)    300  số câu hỏi / cả CLB / ngày (≤ 400 vì KV free chỉ 1000 lần ghi/ngày, mỗi câu ghi 2 lần;
 //                                      Gemini free 3.5-flash-lite = 500 lần/ngày/project, dùng chung với Weekly/PesNews nếu cùng project)
 //      MODEL            (Text)    (tuỳ chọn) ép model, vd gemini-3.5-flash-lite; trống = model của web (⚙️ Setting)
-//      FALLBACK_MODELS  (Text)    (tuỳ chọn) model dự phòng khi model chính quá tải (HTTP 503), cách nhau dấu phẩy
-//                                      vd gemini-flash-lite-latest,gemini-flash-latest (mỗi lần thử = 1 lượt RPD của model đó)
+//      FALLBACK_MODELS  (Text)    (tuỳ chọn) model dự phòng khi model chính vẫn quá tải (HTTP 5xx) sau 3 lần thử, hoặc hết lượt (429),
+//                                      cách nhau dấu phẩy; không đặt = gemini-flash-lite-latest,gemini-flash-latest (mỗi lần thử = 1 lượt RPD của model đó)
 // 4) (Nên có, để giới hạn lượt) Storage & Databases → KV → Create namespace "teo_rl";
 //    Worker → Settings → Bindings → Add → KV namespace → Variable name: TEO_RL → chọn teo_rl → Deploy.
 //    Không có TEO_RL → không giới hạn lượt (chỉ còn giới hạn của Google).
@@ -24,7 +24,9 @@ const DEF_ORIGINS = 'https://hoduytinh.github.io';
 const DEF_MODEL = 'gemini-3.5-flash-lite'; // free: 15 RPM / 250K TPM / 500 RPD
 const MODEL_RE = /^gemini-[A-Za-z0-9_.-]{1,60}$/;
 const MAX_BODY = 400000, MAX_Q = 600, MAX_CTX = 180000, MAX_PERSONA = 2000, MAX_HIST = 10, MAX_ANSWER = 2000;
-const BUSY_WAIT = [2000, 5000]; // HTTP 503 "high demand" → wait and retry the same model, then the fallback models
+const BUSY_WAIT = [2000, 5000]; // HTTP 5xx "high demand" → wait and retry the same model, then the fallback models
+const DEF_FALLBACK = 'gemini-flash-lite-latest,gemini-flash-latest';
+const BUDGET_MS = 45000, CALL_MS = 25000; // whole answer < the web's 60 s timeout; one Gemini call ≤ 25 s
 
 const RULES = [
   'You are TeoRobot 🤖, the chat assistant of Marvell PES Club – an office eFootball (PES) club. Members play each other in seasons',
@@ -55,14 +57,20 @@ async function limit(env, ip){
   return '';
 }
 
-async function gemini(env, model, sys, user, moved){
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: { temperature: 0.7 } })
-  });
-  const t = await r.text();
+async function gemini(env, model, sys, user, moved, ms){
+  let r, t;
+  try {
+    r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: { temperature: 0.7 } }),
+      signal: AbortSignal.timeout(ms || CALL_MS)
+    });
+    t = await r.text();
+  } catch(e){ // network error / too slow → treated like an overload (retry, then fallback)
+    return { status: 503, error: 'Gemini HTTP 503: ' + (e && e.name === 'TimeoutError' ? 'timeout' : 'fetch failed') + ' (' + model + ')' };
+  }
   let j = null;
   try { j = JSON.parse(t); } catch(e){}
   if(!r.ok){
@@ -70,7 +78,7 @@ async function gemini(env, model, sys, user, moved){
     // "model X is no longer available … use models/Y" → retry once with Y.
     const nx = !moved && r.status === 404 && /\buse (?:models\/)?(gemini-[A-Za-z0-9_.-]+)/i.exec(msg);
     const to = nx && nx[1].replace(/\.+$/, '');
-    if(to && to !== model && MODEL_RE.test(to)) return gemini(env, to, sys, user, true);
+    if(to && to !== model && MODEL_RE.test(to)) return gemini(env, to, sys, user, true, ms);
     return { status: r.status, error: 'Gemini HTTP ' + r.status + (msg ? ': ' + msg : '') };
   }
   const c = j && j.candidates && j.candidates[0], parts = (c && c.content && c.content.parts) || [];
@@ -125,17 +133,23 @@ async function handle(req, env, json){
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// Gemini 503 (overloaded, temporary) → retry after BUSY_WAIT, then try FALLBACK_MODELS once each; other errors return at once.
+const busy = s => s === 500 || s === 503 || s === 504; // temporary trouble on Google's side
+// Gemini 5xx / timeout → retry after BUSY_WAIT; still failing (or this model's quota used up, 429) → each fallback model once.
+// Everything stays inside BUDGET_MS; other errors return at once.
 async function geminiBusy(env, model, sys, user){
-  let out = await gemini(env, model, sys, user);
-  for(let i = 0; out.status === 503 && i < BUSY_WAIT.length; i++){
+  const end = Date.now() + BUDGET_MS, left = () => end - Date.now();
+  const call = m => gemini(env, m, sys, user, false, Math.min(CALL_MS, Math.max(1000, left())));
+  let out = await call(model);
+  for(let i = 0; busy(out.status) && i < BUSY_WAIT.length && left() > BUSY_WAIT[i] + 8000; i++){
     await sleep(BUSY_WAIT[i]);
-    out = await gemini(env, model, sys, user);
+    out = await call(model);
   }
-  const fb = String(env.FALLBACK_MODELS || '').split(',').map(s => s.trim()).filter(m => MODEL_RE.test(m) && m !== model);
-  for(let i = 0; out.status === 503 && i < fb.length; i++){
-    const o = await gemini(env, fb[i], sys, user);
-    if(o.answer){ out = o; break; } // failed fallback → keep the 503 message
+  const fb = String(env.FALLBACK_MODELS == null ? DEF_FALLBACK : env.FALLBACK_MODELS).split(',').map(s => s.trim())
+    .filter(m => MODEL_RE.test(m) && m !== model);
+  for(let i = 0; (busy(out.status) || out.status === 429) && i < fb.length && left() > 8000; i++){
+    const o = await call(fb[i]);
+    if(o.answer){ out = o; break; } // failed fallback → keep the first error
   }
+  if(busy(out.status)) out.status = 503;
   return out;
 }

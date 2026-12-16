@@ -35,6 +35,14 @@ function teoBotErr(e){
     : 'TeoRobot: không kết nối được Worker (sai URL, chưa Deploy, hoặc code Worker cũ – dán bản mới rồi Deploy).';
   return (en ? 'TeoRobot error: ' : 'TeoRobot lỗi: ') + m.slice(0, 160);
 }
+// Server-side trouble (Gemini overloaded / quota / Worker unreachable / timeout) → friendly reply TeoRobot posts in the chat; '' = not a server issue.
+function teoBotBusy(e, who){
+  var m = String(e && e.message || e), en = typeof crL === 'function' && crL('', 'en') === 'en';
+  if(/^limit:/.test(m) || !/HTTP (429|5\d\d)|timeout|high demand|overloaded|UNAVAILABLE|RESOURCE_EXHAUSTED|Failed to fetch|NetworkError|Load failed|empty reply/i.test(m)) return '';
+  who = String(who || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  return en ? (who ? who + ', ' : '') + 'I\'m busy right now 😅 (the AI server is overloaded) – please come back in 1-2 minutes!'
+    : (who ? who + ' ơi, ' : '') + 'Tèo đang bận chút xíu 😅 (máy chủ AI đang quá tải), vui lòng quay lại hỏi sau 1-2 phút nhé!';
+}
 // question, asker name, recent chat [{name, text}] (oldest first), cfg (optional override) → Promise of {answer, model, ctx}.
 function teoBotAsk(q, who, hist, cfg){
   var c = cfg || teoCfg();

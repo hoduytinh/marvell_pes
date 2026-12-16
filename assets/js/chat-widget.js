@@ -446,6 +446,9 @@
         return postMessage(TEO_NAME, r.answer);
       }).catch(function(err){
         noticeEl.textContent = '🤖 ' + (typeof window.teoBotErr === 'function' ? window.teoBotErr(err) : (err && err.message || 'lỗi'));
+        // Lỗi phía server (Gemini quá tải / hết lượt / Worker không phản hồi) → TeoRobot báo bận ngay trong chat.
+        var busy = typeof window.teoBotBusy === 'function' ? window.teoBotBusy(err, name) : '';
+        if(busy) return postMessage(TEO_NAME, busy).catch(function(){});
       }).finally(function(){
         teoBusy = false;
         refreshMessages(true);
