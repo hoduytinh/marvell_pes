@@ -21461,7 +21461,7 @@
         "every": 7,
         "per": 1,
         "time": "09:00",
-        "on": true,
+        "on": false,
         "fmt": "img"
       }
     },
