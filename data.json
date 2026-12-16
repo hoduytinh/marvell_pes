@@ -26749,7 +26749,7 @@
         "on": false
       },
       "autoPost": {
-        "on": true,
+        "on": false,
         "every": 7,
         "per": 2,
         "time": "09:00",
