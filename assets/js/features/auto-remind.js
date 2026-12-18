@@ -30,6 +30,7 @@
 var AR_FB = 'https://pes-chat-box-default-rtdb.asia-southeast1.firebasedatabase.app';
 var AR_HOOK_RE = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_\/-]+$/;
 var AR_LV = { normal: 'Normal', high: 'High', urgent: 'Urgent', np: '⛔ Not played' };
+var AR_NP_DAYS = 3; // ⛔ notice still posted up to N days after the max day (when that day's reminder was already out)
 var arDlg = null, arDayInfo = { day: '', st: '', data: null };
 // Round rows are read-only until ✏️; edits stay as drafts until 💾 (key 'sid|round' → {date, thread, max, maxAuto}).
 var arEdit = {};
@@ -240,10 +241,12 @@ function arRounds(sid){
 // Day (dd/mm) the daily run already posted level `lv` for the round's current match day ('' = not yet).
 function arHistKey(sid, round){ return String(sid + '|' + round).replace(/[.#$\[\]\/]/g, '_'); }
 function arSentDay(x, lv){
-  var h = arHist[arHistKey(x.sid, x.round)], day = h && h[lv + '|' + x.date];
+  var ref = lv === 'np' ? x.max : x.date; // ⛔ notice: once per max day
+  if(!ref) return '';
+  var h = arHist[arHistKey(x.sid, x.round)], day = h && h[lv + '|' + ref];
   if(!day){
     var st = ((x.s.remind || {})[x.round] || {}).sent, v = st && st[lv];
-    day = v && String(v).indexOf(x.date + '|') === 0 ? String(v).slice(x.date.length + 1) : '';
+    day = v && String(v).indexOf(ref + '|') === 0 ? String(v).slice(ref.length + 1) : '';
   }
   return day ? day.slice(8) + '/' + day.slice(5, 7) : '';
 }
@@ -268,7 +271,10 @@ function arLoadHist(){
 // {round key: 'level|match day'} of the posted jobs (stored in the day record).
 function arSentMap(jobs){
   var m = {};
-  jobs.forEach(function(x){ if(x.date && AR_LV[x.level] && x.level !== 'np') m[arHistKey(x.sid, x.round)] = x.level + '|' + x.date; });
+  jobs.forEach(function(x){
+    var ref = x.level === 'np' ? x.max : x.date;
+    if(ref && AR_LV[x.level]) m[arHistKey(x.sid, x.round)] = x.level + '|' + ref;
+  });
   return m;
 }
 // After a daily post: remember the levels (inState = no Firebase rule → season.remind[round].sent, synced by cloud writers).
@@ -276,9 +282,10 @@ function arMarkSent(jobs, day, inState){
   var m = arSentMap(jobs);
   Object.keys(m).forEach(function(k){ (arHist[k] = arHist[k] || {})[m[k]] = day; });
   if(inState) jobs.forEach(function(x){
-    if(!x.date || x.level === 'np' || x.level === 'urgent') return;
+    var ref = x.level === 'np' ? x.max : x.date;
+    if(!ref || x.level === 'urgent') return;
     var st = Object.assign({}, ((x.s.remind || {})[x.round] || {}).sent);
-    st[x.level] = x.date + '|' + day;
+    st[x.level] = ref + '|' + day;
     arSetRound(x.s, x.round, 'sent', st);
   });
 }
@@ -286,7 +293,8 @@ function arMarkSent(jobs, day, inState){
 // Rounds to remind now (webhook set):
 // - in progress, with a match day, late enough → unplayed matches (+ the "Không thi đấu" ones as a warning);
 //   daily = the auto run: seasons ON only, Normal / High once per match day, Urgent every day (arDue); manual send = all;
-// - first day after the max day with tagged matches (round may now be complete) → "Không thi đấu" notice only.
+// - after the max day with tagged matches (round may now be complete) → "Không thi đấu" notice only: daily = once,
+//   first run within AR_NP_DAYS days after the max day; manual send = the day after the max day.
 function arJobs(daily){
   var out = [], today = arToday();
   (typeof amSeasonIds === 'function' ? amSeasonIds() : []).forEach(function(sid){
@@ -294,7 +302,9 @@ function arJobs(daily){
     arRounds(sid).forEach(function(x){
       if(!x.hook) return;
       if(x.live && x.level && x.pending.length){ if(!daily || arDue(x)) out.push(x); }
-      else if(x.tagged.length && x.max && arAddDays(x.max, 1) === today){ x.level = 'np'; out.push(x); }
+      else if(x.tagged.length && x.max && (daily
+        ? today > x.max && today <= arAddDays(x.max, AR_NP_DAYS) && !arSentDay(x, 'np') // first daily run after the max day
+        : arAddDays(x.max, 1) === today)){ x.level = 'np'; out.push(x); }
     });
   });
   return out;

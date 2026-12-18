@@ -151,7 +151,9 @@ function rsSetAuto(on){
 // Sender of `sub` holds the 🤖 'autosub' permission in this system (registry systems.json): the GitHub
 // Actions bot (.github/scripts/auto-approve.js) saves it; an approver's open browser commits it right away.
 function rsAutoSender(sub){
-  if(!sub || sub.ff || typeof pesRegistry === 'undefined' || !pesRegistry) return false;
+  if(sub && sub.ff) return sub.hg === PES_NP && sub.ag === PES_NP && /^\d{4}-\d\d-\d\d$/.test(String(sub.ff)) &&
+    typeof arToday === 'function' && sub.ff < arToday(); // Auto Remind "Không thi đấu" = approved like a normal score
+  if(!sub || typeof pesRegistry === 'undefined' || !pesRegistry) return false;
   var u = (pesRegistry.users || []).filter(function(x){ return x.u === sub.by; })[0];
   return !!u && userPerms(u).indexOf('autosub') !== -1 && (u.role === 'admin' || (u.systems || []).indexOf(PES_SYSTEM_ID) !== -1);
 }

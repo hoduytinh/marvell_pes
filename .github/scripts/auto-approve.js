@@ -1,7 +1,8 @@
 // Auto approve bot (run by .github/workflows/auto-approve.yml, Node 20, no dependencies).
 // Saves the result submissions (Firebase submissions/<sys>/<sid>/<key>~<n>, see
 // assets/js/features/result-submit.js) of users holding the 🤖 'autosub' permission
-// (systems.json) into the system's data file, without a manual approval, when:
+// (systems.json), and the Auto Remind "Không thi đấu" -1 : -1 submissions (ff = past max day),
+// into the system's data file, without a manual approval, when:
 //   - the season is open (not Legend/Ranking, not locked, not force-ended),
 //   - the match has no result yet and its round is in progress
 //     (≥1 score, or a Slack thread link / match day reached in season.remind, like rsStartedRounds),
@@ -24,6 +25,9 @@ const dataPath = id => id === 'pes' ? 'data.json' : 'data/' + id + '.json';
 const today = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); // Vietnam
 const NP_KEY = /^(\d+-\d+|group-.+|cswiss-\d+-\d+)$/;
 const scoreOk = (v, key) => Number.isInteger(v) && ((v >= 0 && v <= 99) || (v === -1 && NP_KEY.test(key)));
+// Auto Remind "Không thi đấu" submission (auto-remind.js arForfeit): -1 : -1 with ff = a max day already past.
+const isForfeit = (x, day) => !!x && x.hg === -1 && x.ag === -1 && /^\d{4}-\d\d-\d\d$/.test(String(x.ff || '')) && x.ff < day;
+const autoOk = (x, users, day) => !!x && (isForfeit(x, day) || (!x.ff && users.has(x.by)));
 
 function threadTs(url){
   url = String(url || '').trim();
@@ -134,7 +138,7 @@ function approve(st, subsAll, users){
     ms.forEach(m => {
       if(m.done || !started.has(m.round)) return;
       const sub = subs[fbKey(m.key) + '~' + (+((s.subRej || {})[m.key]) || 0)];
-      if(!sub || sub.ff || !users.has(sub.by) || !scoreOk(sub.hg, m.key) || !scoreOk(sub.ag, m.key)) return;
+      if(!autoOk(sub, users, day) || !scoreOk(sub.hg, m.key) || !scoreOk(sub.ag, m.key)) return;
       if(!s.results || typeof s.results !== 'object') s.results = {};
       s.results[m.key] = { hg: sub.hg, ag: sub.ag, at: Date.now(), by: '🤖 bot', sb: sub.by };
       if(+sub.ts) s.results[m.key].st = +sub.ts;
@@ -159,14 +163,10 @@ async function main(){
   const systems = (reg.systems || []).map(x => x && x.id).filter(Boolean);
   if(systems.indexOf('pes') === -1) systems.unshift('pes');
   for(const sys of systems){
-    const users = autoUsers(reg, sys);
-    if(!users.size) continue;
+    const users = autoUsers(reg, sys), day = today();
     const subsAll = await fbGet('/submissions/' + encodeURIComponent(fbKey(sys)) + '.json');
     if(!subsAll || typeof subsAll !== 'object') continue;
-    const any = Object.keys(subsAll).some(sid => Object.keys(subsAll[sid] || {}).some(k => {
-      const x = subsAll[sid][k];
-      return x && !x.ff && users.has(x.by);
-    }));
+    const any = Object.keys(subsAll).some(sid => Object.keys(subsAll[sid] || {}).some(k => autoOk(subsAll[sid][k], users, day)));
     if(!any) continue;
     const path = dataPath(sys);
     for(let attempt = 1; attempt <= 3; attempt++){

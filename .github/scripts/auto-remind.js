@@ -197,7 +197,7 @@ async function remind(ctx, sys, st, out, o){
   // b. Daily Slack reminders.
   const today = ctx.arToday(), now = ctx.arHHMM();
   if(now < cfg.time){ log('reminders: before ' + cfg.time + ' (now ' + now + ' VN)'); return; }
-  if(!ctx.arJobs().length){ log('reminders: no round to remind'); return; }
+  if(!ctx.arJobs(true).length){ log('reminders: no round to remind'); return; } // superset (history not loaded yet)
   const hist = await ctx.arLoadHist();
   const jobs = ctx.arJobs(true);
   out.jobs = jobs.length;
