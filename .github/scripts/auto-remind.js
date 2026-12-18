@@ -185,7 +185,13 @@ async function remind(ctx, sys, st, out, o){
   if(ctx.RS_STATE !== 'ok') log('submissions not readable (' + (ctx.RS_STATE || '?') + ') → no Không thi đấu');
   else {
     const n = ctx.arForfeit();
-    if(n > 0){ log('Không thi đấu: ' + n + ' submission(s)'); await ctx.arFfP; out.forfeits = n; }
+    if(n > 0){
+      log('Không thi đấu: ' + n + ' submission(s)');
+      await ctx.arFfP;
+      const err = ctx.arFfErr || [];
+      out.forfeits = n - err.length;
+      err.forEach(e => { out.failed.push('forfeit ' + e); log('🚫 FAILED ' + e); });
+    }
   }
 
   // b. Daily Slack reminders.
@@ -414,7 +420,7 @@ async function autoWeekly(ctx, sys, st, out, o){
 async function runSystem(ctx, sys, st, o){
   const log = o.log, out = { forfeits: 0, sent: 0, jobs: 0, posts: 0, news: 0, failed: [], ops: [] };
   ctx.state = st; ctx.PES_SYSTEM_ID = sys;
-  ctx.RS_SUBS = {}; ctx.RS_STATE = ''; ctx.arHist = {}; ctx.arFfSkip = {}; ctx.arFfP = null; ctx.arFfDay = '';
+  ctx.RS_SUBS = {}; ctx.RS_STATE = ''; ctx.arHist = {}; ctx.arFfSkip = {}; ctx.arFfP = null; ctx.arFfErr = []; ctx.arFfDay = '';
   if(!ctx.arCfg().hook && o.hook){
     st.autoRemind = st.autoRemind || {};
     st.autoRemind.hook = ctx.arEnc(o.hook); // in memory only (ops are replayed on a fresh copy of the file)

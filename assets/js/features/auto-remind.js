@@ -41,6 +41,8 @@ var arSetEdit = null;
 var arFfSkip = {};
 // Forfeit submissions in flight (promise) → the daily post waits so it can list them as "Không thi đấu".
 var arFfP = null;
+// Forfeit submissions that failed in the last run ('sid · key: error') → toast here, failed run for the bot.
+var arFfErr = [];
 // Levels already posted by the daily run: {round key (arHistKey): {'level|match day': day posted}} (Firebase day records).
 var arHist = {};
 
@@ -429,18 +431,25 @@ function arForfeit(){
   });
   if(!jobs.length) return 0;
   var ok = 0, where = [];
+  arFfErr = [];
   arFfP = jobs.reduce(function(p, j){
     return p.then(function(){
       return rsSend(j.sid, j.key, PES_NP, PES_NP, { by: '🤖 Auto Remind', ff: j.max }).then(function(){
         ok++;
         if(where.indexOf(j.round) < 0) where.push(j.round);
-      }, function(e){ console.warn('Auto Remind: forfeit submission failed', j.sid, j.key, e); });
+      }, function(e){
+        console.warn('Auto Remind: forfeit submission failed', j.sid, j.key, e);
+        arFfErr.push(j.sid + ' · ' + j.key + ': ' + (e && e.message || e));
+        delete arFfSkip[j.sid + '|' + j.key + '|' + j.max]; // retried on the next run
+      });
     });
   }, Promise.resolve()).then(function(){
     arFfP = null;
     if(ok && (arCan() || canApproveResults()))
       toast('🚫 ' + arL('Không thi đấu (quá ngày tối đa): đã gửi ', 'Not played (past the max day): submitted ') + ok +
         arL(' kết quả -1 : -1 chờ duyệt', ' -1 : -1 result(s) for approval') + ' (' + where.join(', ') + ')');
+    if(arFfErr.length && (arCan() || canApproveResults()))
+      toast('⚠️ ' + arL('Không gửi được -1 : -1 (Không thi đấu): ', 'Could not submit -1 : -1 (Not played): ') + arFfErr.join(' | '));
     arRender();
   });
   return jobs.length;

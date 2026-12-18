@@ -5,6 +5,9 @@
 // "Cho gửi lại" bumps season.subRej[key], which points the match at a fresh (empty) slot.
 // Firebase layout: submissions/<system>/<seasonId>/<matchKey>~<n> = { hg, ag, by, ts [, ff] }
 // ff = max day of an Auto Remind "Không thi đấu" submission (-1 : -1, auto-remind.js arForfeit).
+// 🚩 Report: once a match has a result (or a pending submission) a player disputes it with the right score + a
+// reason → submissions/<system>/<seasonId>/<matchKey>~r<n> = { hg, ag, by, ts, rp }. NEVER auto-approved: only an
+// approver applies (amCommit) or dismisses it by hand; both bump season.repRej[key] (→ next report slot).
 
 var RS_FB = 'https://pes-chat-box-default-rtdb.asia-southeast1.firebasedatabase.app';
 var RS_SUBS = {};   // last fetched tree { sid: { slot: sub } }
@@ -42,6 +45,31 @@ function rsCanSend(sid, key){
   return isPlayer() && RS_STATE === 'ok' && rsOpenSeason(s) && !rsHasResult(s, key) && !rsPending(sid, key);
 }
 function rsCanReview(sid){ var s = state.seasons[sid]; return canApproveResults() && !!s && !seasonLocked(s); }
+
+// ---------- 🚩 Reports ----------
+function rsRepSlot(s, key){ return rsFbKey(key) + '~r' + (+((s && s.repRej) || {})[key] || 0); }
+// Open report of a match, or null.
+function rsReport(sid, key){
+  var s = state.seasons && state.seasons[sid];
+  var rp = s && (RS_SUBS[rsFbKey(sid)] || {})[rsRepSlot(s, key)];
+  return rp && typeof rp.rp === 'string' && rsSubOk(rp, key) ? rp : null;
+}
+function rsCanReport(sid, key){
+  var s = state.seasons && state.seasons[sid], r = s && s.results && s.results[key];
+  return isPlayer() && RS_STATE === 'ok' && rsOpenSeason(s) && !(r && r.bye) && (rsHasResult(s, key) || !!rsPending(sid, key)) && !rsReport(sid, key);
+}
+// Season views: the 🚩 button only under submitted / recent (7 days) / -1 results (📝 Nhập kết quả shows it everywhere).
+function rsRepWorth(s, key, sub){
+  var r = s.results && s.results[key];
+  return !!sub || !!(r && (r.sb || r.hg < 0 || r.ag < 0 || (+r.at && Date.now() - r.at < 7 * 864e5)));
+}
+// Current result of a match as text (pending submission: score for approvers only).
+function rsCurTxt(sid, key){
+  var s = state.seasons[sid], r = s.results && s.results[key];
+  if(rsHasResult(s, key)) return rsScoreTxt({ hg: +r.hg, ag: +r.ag });
+  var sub = rsPending(sid, key);
+  return sub ? (rsSeeScore(sub) ? rsScoreTxt(sub) + ' (' + rsL('chờ duyệt', 'awaiting approval') + ')' : rsL('đã gửi, chờ duyệt', 'submitted, awaiting approval')) : '—';
+}
 function rsWhen(ts){
   var d = new Date(+ts);
   if(isNaN(d.getTime())) return '';
@@ -76,11 +104,12 @@ function rsFetch(){
   });
 }
 
-// extra (optional): { by, ff } → sender label / Auto Remind forfeit marker.
+// extra (optional): { by, ff, rp } → sender label / Auto Remind forfeit marker / 🚩 report reason (report slot).
 function rsSend(sid, key, hg, ag, extra){
-  var s = state.seasons[sid], a = authSession() || {}, body = { hg: hg, ag: ag, by: (extra && extra.by) || a.u, ts: { '.sv': 'timestamp' } };
+  var s = state.seasons[sid], a = authSession() || {}, rep = !!(extra && extra.rp), body = { hg: hg, ag: ag, by: (extra && extra.by) || a.u, ts: { '.sv': 'timestamp' } };
   if(extra && extra.ff) body.ff = extra.ff;
-  var url = rsBase() + '/' + encodeURIComponent(rsFbKey(sid)) + '/' + encodeURIComponent(rsSlot(s, key)) + '.json';
+  if(rep) body.rp = String(extra.rp).slice(0, 200);
+  var url = rsBase() + '/' + encodeURIComponent(rsFbKey(sid)) + '/' + encodeURIComponent(rep ? rsRepSlot(s, key) : rsSlot(s, key)) + '.json';
   var denied = rsL('Không gửi được: trận này đã có người gửi, hoặc Firebase chưa bật quyền "submissions".',
     'Not sent: someone already submitted this match, or Firebase "submissions" rules are missing.');
   return fetch(url, { cache: 'no-store' }).then(function(r){
@@ -88,7 +117,8 @@ function rsSend(sid, key, hg, ag, extra){
     if(!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   }).then(function(cur){
-    if(cur) throw new Error(rsL('Trận này đã có người gửi kết quả.', 'This match already has a submitted result.'));
+    if(cur) throw new Error(rep ? rsL('Trận này đã có report đang chờ xử lý.', 'This match already has a report awaiting review.')
+      : rsL('Trận này đã có người gửi kết quả.', 'This match already has a submitted result.'));
     return fetch(url, { method: 'PUT', body: JSON.stringify(body) });
   }).then(function(r){
     if(r.status === 401 || r.status === 403) throw new Error(denied);
@@ -177,6 +207,34 @@ function rsReject(sid, key){
   rsRefreshUi();
 }
 
+// 🚩 Report handled (applied / dismissed) → next report slot.
+function rsRepClose(s, key){
+  if(!s.repRej || typeof s.repRej !== 'object') s.repRej = {};
+  s.repRej[key] = (+s.repRej[key] || 0) + 1;
+  saveAll();
+}
+// Manual only (never called by rsAutoRun / the bots): saves the reported score as the result.
+function rsRepApprove(sid, key){
+  var s = state.seasons[sid], rp = rsReport(sid, key), m = s && rsMatch(s, key);
+  if(!rp || !rsCanReview(sid)) return;
+  var t = m ? rsTeams(s, m) : ['', ''];
+  if(!confirm(rsL('Áp dụng report của ' + rp.by + '?\n' + t[0] + ' ' + rsCurTxt(sid, key) + ' ' + t[1] + '  →  ' + rsScoreTxt(rp) + '\nLý do: ' + rp.rp,
+    'Apply the report of ' + rp.by + '?\n' + t[0] + ' ' + rsCurTxt(sid, key) + ' ' + t[1] + '  →  ' + rsScoreTxt(rp) + '\nReason: ' + rp.rp))) return;
+  var ok = amCommit(sid, key, rp.hg, rp.ag);
+  if(ok){ rsMark(s, key, { by: String(rp.by || '?') + ' 🚩', ts: rp.ts }); rsRepClose(s, key); }
+  toast(ok ? rsL('✅ Đã áp dụng report & lưu kết quả', '✅ Report applied & saved') : rsL('⚠️ Không lưu được, bấm ↗ để sửa trong giải', '⚠️ Not saved, use ↗ to fix it in the season'));
+  rsRefreshUi();
+}
+function rsRepDismiss(sid, key){
+  var s = state.seasons[sid], rp = rsReport(sid, key);
+  if(!rp || !rsCanReview(sid)) return;
+  if(!confirm(rsL('Bỏ qua report của ' + rp.by + ' (đề nghị ' + rsScoreTxt(rp) + ')? Kết quả giữ nguyên.',
+    'Dismiss the report of ' + rp.by + ' (proposed ' + rsScoreTxt(rp) + ')? The result stays as it is.'))) return;
+  rsRepClose(s, key);
+  toast(rsL('✖ Đã bỏ qua report', '✖ Report dismissed'));
+  rsRefreshUi();
+}
+
 // ---------- HTML ----------
 function rsSendBtn(sid, key, short){
   return '<button type="button" class="rs-send" data-rs-send data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(key) + '" title="' +
@@ -200,15 +258,37 @@ function rsBadge(sub){
 }
 function rsLineHtml(sid, key, sub){ return '<div class="rs-line">' + rsBadge(sub) + rsReviewBtns(sid, key) + '</div>'; }
 
+// 🚩 Report button (replaces 📨 Gửi once the match has a result / a submission).
+function rsRepBtn(sid, key, short){
+  return '<button type="button" class="rs-rep" data-rs-rep data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(key) + '" title="' +
+    escapeHtml(rsL('Kết quả sai? Gửi report (tỉ số đúng + lý do) để admin/mod kiểm tra', 'Wrong result? Report it (right score + reason) for an admin/mod to check')) + '">🚩 ' +
+    (short ? 'Report' : rsL('Report kết quả', 'Report result')) + '</button>';
+}
+// Open report: badge for everyone, details + ✅ / ✖ for approvers.
+function rsRepLine(sid, key, rp){
+  if(!rsSeeScore(rp)) return '<span class="rs-badge rs-rep-b">🚩 ' + rsL('Đã report, chờ admin/mod xử lý', 'Reported, awaiting an admin/mod') + '</span>';
+  var h = '<span class="rs-badge rs-rep-b">🚩 Report <b class="no-i18n">' + rsScoreTxt(rp) + '</b></span>' +
+    '<span class="rs-why no-i18n">“' + escapeHtml(rp.rp) + '”</span>' +
+    '<span class="rs-by muted no-i18n">' + escapeHtml(String(rp.by || '?')) + (rp.ts ? ' · ' + rsWhen(rp.ts) : '') + '</span>';
+  if(rsCanReview(sid)){
+    var d = ' data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(key) + '"';
+    h += '<button type="button" class="ghost rs-ok" data-rs-rok' + d + ' title="' + escapeHtml(rsL('Lưu tỉ số của report làm kết quả', 'Save the reported score as the result')) + '">✅ ' + rsL('Áp dụng', 'Apply') + '</button>' +
+      '<button type="button" class="ghost rs-rej" data-rs-rno' + d + ' title="' + escapeHtml(rsL('Giữ nguyên kết quả', 'Keep the result')) + '">✖ ' + rsL('Bỏ qua', 'Dismiss') + '</button>';
+  }
+  return h;
+}
+
 // Hook for admin-fixtures.js amSeasonHtml rows: { cls, lock, hg, ag, acts, line }.
 function rsAmRow(sid, s, m){
   if(!rsActive()) return null;
-  var pl = isPlayer(), sub = m.res ? null : rsPending(sid, m.key), x = { cls: pl ? 'am-p' : '', lock: pl };
+  var pl = isPlayer(), sub = m.res ? null : rsPending(sid, m.key), rp = rsReport(sid, m.key), x = { cls: pl ? 'am-p' : '', lock: pl, line: '' };
   if(sub){
     x.cls += ' am-subm';
     if(pl && rsSeeScore(sub)){ x.hg = sub.hg; x.ag = sub.ag; }
     x.line = rsLineHtml(sid, m.key, sub);
   } else if(pl && rsCanSend(sid, m.key)) x.acts = rsSendBtn(sid, m.key, true);
+  if(rp){ x.cls += ' am-rep'; x.line += '<div class="rs-line">' + rsRepLine(sid, m.key, rp) + '</div>'; }
+  else if(pl && rsCanReport(sid, m.key)) x.acts = rsRepBtn(sid, m.key, true);
   return x;
 }
 
@@ -220,7 +300,7 @@ function rsPanelHtml(){
   else if(RS_STATE === 'denied') note = '⚠️ ' + (pl ? rsL('Chức năng gửi kết quả chưa được bật, hãy báo admin.', 'Result submission is not enabled yet, contact an admin.')
     : rsL('Firebase chưa cho phép "submissions": thêm luật trong Firebase console để player gửi được kết quả.', 'Firebase does not allow "submissions" yet: add the rules in the Firebase console.'));
   else if(RS_STATE === 'err') note = '⚠️ ' + rsL('Không tải được kết quả đã gửi (mạng?).', 'Cannot load submitted results (network?).');
-  var items = [];
+  var items = [], reps = [];
   (typeof amSeasonIds === 'function' ? amSeasonIds() : []).forEach(function(sid){
     var s = state.seasons[sid], subs = RS_SUBS[rsFbKey(sid)];
     if(!subs) return;
@@ -228,23 +308,32 @@ function rsPanelHtml(){
     try { ms = collectSeasonMatches(s); } catch(e){ return; }
     started = rsStartedRounds(ms, s);
     ms.forEach(function(m){
-      var sub = m.res ? null : rsPending(sid, m.key);
-      if(!sub || !rev) return;
-      var t = rsTeams(s, m);
-      items.push({ ts: +sub.ts || 0, live: !!started[m.round], html: '<div class="rs-item">' +
-        '<span class="rs-where"><b class="no-i18n">' + escapeHtml(s.name || sid) + '</b> · ' + escapeHtml(String(m.stage)) + '</span>' +
+      if(!rev) return;
+      var sub = m.res ? null : rsPending(sid, m.key), rp = rsReport(sid, m.key), t = rsTeams(s, m);
+      var where = '<span class="rs-where"><b class="no-i18n">' + escapeHtml(s.name || sid) + '</b> · ' + escapeHtml(String(m.stage)) + '</span>';
+      var go = '<button type="button" class="am-open" data-rs-goto data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(m.key) + '" title="' + escapeHtml(rsL('Mở trận này trong giải', 'Open this match in its season')) + '">↗</button>';
+      if(rp) reps.push({ ts: +rp.ts || 0, html: '<div class="rs-item rs-item-rep">' + where +
+        '<span class="rs-match"><span class="no-i18n">' + escapeHtml(t[0]) + '</span> <span class="rs-old no-i18n">' + rsCurTxt(sid, m.key) + '</span> → <b class="no-i18n">' + rsScoreTxt(rp) + '</b> <span class="no-i18n">' + escapeHtml(t[1]) + '</span></span>' +
+        '<span class="rs-why no-i18n">“' + escapeHtml(rp.rp) + '”</span>' +
+        '<span class="rs-by muted no-i18n">' + escapeHtml(String(rp.by || '?')) + (rp.ts ? ' · ' + rsWhen(rp.ts) : '') + '</span>' +
+        '<span class="rs-acts">' + (rsCanReview(sid) ? '<button type="button" class="ghost rs-ok" data-rs-rok data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(m.key) + '">✅ ' + rsL('Áp dụng', 'Apply') + '</button>' +
+          '<button type="button" class="ghost rs-rej" data-rs-rno data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(m.key) + '">✖ ' + rsL('Bỏ qua', 'Dismiss') + '</button>' : '') + go + '</span></div>' });
+      if(!sub) return;
+      items.push({ ts: +sub.ts || 0, live: !!started[m.round], html: '<div class="rs-item">' + where +
         '<span class="rs-match"><span class="no-i18n">' + escapeHtml(t[0]) + '</span> <b class="no-i18n">' + rsScoreTxt(sub) + '</b> <span class="no-i18n">' + escapeHtml(t[1]) + '</span></span>' +
         '<span class="rs-by muted no-i18n">' + escapeHtml(String(sub.by || '?')) + (sub.ts ? ' · ' + rsWhen(sub.ts) : '') + '</span>' +
-        '<span class="rs-acts">' + rsReviewBtns(sid, m.key) +
-        '<button type="button" class="am-open" data-rs-goto data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(m.key) + '" title="' + escapeHtml(rsL('Mở trận này trong giải', 'Open this match in its season')) + '">↗</button></span></div>' });
+        '<span class="rs-acts">' + rsReviewBtns(sid, m.key) + go + '</span></div>' });
     });
   });
   items.sort(function(a, b){ return a.ts - b.ts; });
+  reps.sort(function(a, b){ return a.ts - b.ts; });
   var head = !rev ? rsL('📨 Bạn đã gửi, đang chờ duyệt', '📨 Your submissions awaiting approval') : rsL('📨 Chờ duyệt', '📨 Awaiting approval');
   var html = '<div class="rs-panel">';
-  if(pl) html += '<div class="rs-help muted">' + rsL('Bấm <b>📨 Gửi</b> ở trận chưa có kết quả. Mỗi trận chỉ gửi được 1 lần và không sửa được; kết quả chỉ được lưu khi admin/mod duyệt.',
-    'Press <b>📨 Send</b> on a match without a result. Each match can be submitted once and cannot be edited; it is saved only after an admin/mod approves it.') + '</div>';
+  if(pl) html += '<div class="rs-help muted">' + rsL('Bấm <b>📨 Gửi</b> ở trận chưa có kết quả. Mỗi trận chỉ gửi được 1 lần và không sửa được; kết quả chỉ được lưu khi admin/mod duyệt. Kết quả đã gửi / đã lưu bị sai? Bấm <b>🚩 Report</b>, admin/mod sẽ kiểm tra và sửa bằng tay.',
+    'Press <b>📨 Send</b> on a match without a result. Each match can be submitted once and cannot be edited; it is saved only after an admin/mod approves it. A submitted / saved result is wrong? Press <b>🚩 Report</b>, an admin/mod checks and fixes it by hand.') + '</div>';
   if(note) html += '<div class="rs-note">' + note + '</div>';
+  if(reps.length) html += '<div class="rs-sub rs-reps"><div class="rs-subhead">🚩 Report ' + rsL('chờ xử lý (duyệt tay)', 'to review (manual)') + ' <span class="rs-count rs-count-rep">' + reps.length + '</span></div>' +
+    '<div class="rs-items">' + reps.map(function(i){ return i.html; }).join('') + '</div></div>';
   var auto = rsAutoOn(), autoIc = '<span class="rs-auto-ic' + (auto ? ' on' : '') + '" title="' + escapeHtml(auto
     ? rsL('Đang tự động duyệt kết quả của vòng đang đá dở', 'Results of rounds in progress are approved automatically')
     : rsL('Tự động duyệt đang tắt', 'Auto approve is off')) + '">' + (auto ? '🤖 Auto' : '⏸️ Manual') + '</span>';
@@ -270,15 +359,19 @@ function rsPanelHtml(){
 function rsDecorate(){
   if(typeof state === 'undefined' || !state || !state.seasons) return;
   var sid = state.current, s = state.seasons[sid], on = !!s && rsActive(), known = null;
+  var isKnown = function(key){
+    if(!known){ known = {}; try { collectSeasonMatches(s).forEach(function(m){ if(m.rest == null) known[m.key] = 1; }); } catch(e){} }
+    return !!known[key];
+  };
   document.querySelectorAll('main.container:not(.stats-page) [data-key]').forEach(function(el){
     var key = el.getAttribute('data-key'), html = '';
     if(on && el.querySelector('input.scoreH')){
-      var sub = rsPending(sid, key);
-      if(sub) html = rsLineHtml(sid, key, sub);
-      else if(rsCanSend(sid, key)){
-        if(!known){ known = {}; try { collectSeasonMatches(s).forEach(function(m){ if(m.rest == null) known[m.key] = 1; }); } catch(e){} }
-        if(known[key]) html = '<div class="rs-line">' + rsSendBtn(sid, key, false) + '</div>';
-      }
+      var sub = rsPending(sid, key), rp = rsReport(sid, key), parts = '';
+      if(sub) parts = rsBadge(sub) + rsReviewBtns(sid, key);
+      else if(rsCanSend(sid, key) && isKnown(key)) parts = rsSendBtn(sid, key, false);
+      if(rp) parts += rsRepLine(sid, key, rp);
+      else if(rsCanReport(sid, key) && rsRepWorth(s, key, sub) && isKnown(key)) parts += rsRepBtn(sid, key, false);
+      if(parts) html = '<div class="rs-line">' + parts + '</div>';
     }
     var line = el.querySelector(':scope > .rs-line');
     if((el.getAttribute('data-rs-sig') || '') === html && !!line === !!html) return;
@@ -371,9 +464,64 @@ function rsOpenDialog(sid, key){
   try { h.focus(); } catch(e){}
 }
 
+// 🚩 Report dialog (player): right score + reason.
+function rsOpenRepDialog(sid, key){
+  var s = state.seasons[sid], m = s && rsMatch(s, key);
+  if(!m || !rsCanReport(sid, key)){
+    toast(RS_STATE !== 'ok' ? rsL('Chưa gửi được report lúc này', 'Cannot report right now') : rsL('Trận này không report được (đã có report chờ xử lý?)', 'This match cannot be reported (a report is already open?)'));
+    rsRefreshUi();
+    return;
+  }
+  var t = rsTeams(s, m), dlg = rsDialog(), mn = pesNpKey(key) ? PES_NP : 0;
+  rsCur = { sid: sid, key: key, names: t, rep: true };
+  dlg.innerHTML = '<div class="kg-wrap"><div class="kg-head"><strong>🚩 ' + rsL('Report kết quả', 'Report a result') + '</strong>' +
+    '<div class="muted"><span class="no-i18n">' + escapeHtml(s.name || sid) + '</span> · ' + escapeHtml(String(m.stage)) + '</div></div>' +
+    '<div class="rs-cur">' + rsL('Kết quả hiện tại', 'Current result') + ': <b class="no-i18n">' + escapeHtml(t[0]) + ' ' + rsCurTxt(sid, key) + ' ' + escapeHtml(t[1]) + '</b></div>' +
+    '<div class="muted rs-cur">' + rsL('Tỉ số đúng', 'Right score') + (mn ? ' (' + rsL('-1 = Không thi đấu', '-1 = Not played') + ')' : '') + ':</div>' +
+    '<div class="rs-score"><span class="rs-t rs-th no-i18n">' + escapeHtml(t[0]) + '</span>' +
+    '<input type="number" min="' + mn + '" max="99" inputmode="numeric" class="rs-h">' +
+    '<span class="am-dash">-</span>' +
+    '<input type="number" min="' + mn + '" max="99" inputmode="numeric" class="rs-a">' +
+    '<span class="rs-t no-i18n">' + escapeHtml(t[1]) + '</span></div>' +
+    '<label class="rs-why-l">' + rsL('Lý do', 'Reason') + '<textarea class="rs-why-in" maxlength="200" rows="3" placeholder="' +
+      escapeHtml(rsL('VD: gửi nhầm tỉ số, đã đá nhưng bị xử -1 : -1, ảnh kết quả ở Slack…', 'E.g. wrong score sent, played but ruled -1 : -1, result photo on Slack…')) + '"></textarea></label>' +
+    '<div class="rs-warn">⚠️ ' + rsL('Mỗi trận chỉ có 1 report chờ xử lý. Report KHÔNG tự duyệt: admin/mod kiểm tra rồi áp dụng hoặc bỏ qua bằng tay.',
+      'One open report per match. Reports are NEVER auto-approved: an admin/mod checks, then applies or dismisses it by hand.') + '</div>' +
+    '<div class="kg-warn rs-err"></div>' +
+    '<div class="kg-actions"><button type="button" class="ghost" data-rs-act="cancel">' + rsL('Hủy', 'Cancel') + '</button>' +
+    '<button type="button" class="rs-rep rs-rep-hot" data-rs-act="send">🚩 ' + rsL('Gửi report', 'Send report') + '</button></div></div>';
+  if(typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', 'open');
+  var h = dlg.querySelector('.rs-h');
+  try { h.focus(); } catch(e){}
+}
+
+function rsDialogRepSend(){
+  var dlg = rsDialog(), err = dlg.querySelector('.rs-err'), btn = dlg.querySelector('[data-rs-act="send"]'), cur = rsCur;
+  var hv = dlg.querySelector('.rs-h').value.trim(), av = dlg.querySelector('.rs-a').value.trim(), why = dlg.querySelector('.rs-why-in').value.trim();
+  var hg = +hv, ag = +av;
+  if(hv === '' || av === '' || !rsSubOk({ hg: hg, ag: ag }, cur.key)){
+    err.textContent = pesNpKey(cur.key) ? rsL('Nhập đủ tỉ số 2 đội (số nguyên 0-99, hoặc -1 = Không thi đấu).', 'Enter both scores (whole numbers 0-99, or -1 = Not played).')
+      : rsL('Nhập đủ tỉ số 2 đội (số nguyên 0-99).', 'Enter both scores (whole numbers 0-99).');
+    return;
+  }
+  if(!why){ err.textContent = rsL('Nhập lý do report.', 'Enter the reason of the report.'); return; }
+  var txt = cur.names[0] + ' ' + rsScoreTxt({ hg: hg, ag: ag }) + ' ' + cur.names[1];
+  if(!confirm(rsL('Gửi report: ' + txt + '?\nLý do: ' + why, 'Send the report: ' + txt + '?\nReason: ' + why))) return;
+  btn.disabled = true;
+  err.textContent = '';
+  rsSend(cur.sid, cur.key, hg, ag, { rp: why }).then(function(){
+    dlg.close();
+    toast(rsL('🚩 Đã gửi report, chờ admin/mod xử lý', '🚩 Report sent, awaiting an admin/mod'));
+  }).catch(function(e){
+    err.textContent = String(e.message || e);
+    rsFetch();
+  }).then(function(){ btn.disabled = false; });
+}
+
 function rsDialogSend(){
   var dlg = rsDialog(), err = dlg.querySelector('.rs-err'), btn = dlg.querySelector('[data-rs-act="send"]');
   if(!rsCur || !btn || btn.disabled) return;
+  if(rsCur.rep){ rsDialogRepSend(); return; }
   var hv = dlg.querySelector('.rs-h').value.trim(), av = dlg.querySelector('.rs-a').value.trim();
   var hg = +hv, ag = +av;
   if(hv === '' || av === '' || !rsScoreOk(hg) || !rsScoreOk(ag)){
@@ -397,7 +545,7 @@ function rsDialogSend(){
 
 // ---------- Wiring ----------
 document.addEventListener('click', function(e){
-  var t = e.target, b = t && t.closest && t.closest('[data-rs-send],[data-rs-ok],[data-rs-rej],[data-rs-goto]');
+  var t = e.target, b = t && t.closest && t.closest('[data-rs-send],[data-rs-ok],[data-rs-rej],[data-rs-goto],[data-rs-rep],[data-rs-rok],[data-rs-rno]');
   if(t && t.closest && t.closest('#btnRsToggle')){ rsToggleHidden(); return; }
   if(t && t.closest && t.closest('[data-rs-auto]')){ e.preventDefault(); rsSetAuto(!rsAutoOn()); return; }
   if(!b){
@@ -410,6 +558,9 @@ document.addEventListener('click', function(e){
   if(b.hasAttribute('data-rs-send')) rsOpenDialog(sid, key);
   else if(b.hasAttribute('data-rs-ok')) rsApprove(sid, key);
   else if(b.hasAttribute('data-rs-rej')) rsReject(sid, key);
+  else if(b.hasAttribute('data-rs-rep')) rsOpenRepDialog(sid, key);
+  else if(b.hasAttribute('data-rs-rok')) rsRepApprove(sid, key);
+  else if(b.hasAttribute('data-rs-rno')) rsRepDismiss(sid, key);
   else if(typeof amGoto === 'function') amGoto(sid, key);
 }, true);
 
