@@ -29571,6 +29571,74 @@
         "g": 101,
         "path": "PesNews_Weekly/2026-12-14_1000_N2.jpg",
         "ai": "gemini-3.5-flash-lite"
+      },
+      "wmxwotoit": {
+        "id": "wmxwotoit",
+        "no": 3,
+        "at": 1797822058690,
+        "by": "auto",
+        "day": "2026-12-21",
+        "from": 1797217237463,
+        "to": 1797822040421,
+        "sids": [
+          "s87qc63r",
+          "s4fvc53z",
+          "scsml9z1"
+        ],
+        "secs": [
+          "next",
+          "rout",
+          "num",
+          "h2h",
+          "busy",
+          "pred",
+          "move",
+          "bottom",
+          "wall",
+          "elo",
+          "match",
+          "draw"
+        ],
+        "title": "Hoàng va phải cơn lốc Hưng với 7 bàn thắng",
+        "img": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/PesNews_Weekly/2026-12-21_1000_N3.jpg",
+        "slack": "",
+        "rk": {
+          "s4fvc53z": [
+            1,
+            7,
+            5,
+            6,
+            0,
+            2,
+            4,
+            8,
+            3,
+            10,
+            9,
+            11
+          ],
+          "scsml9z1": [
+            2,
+            13,
+            6,
+            8,
+            10,
+            1,
+            0,
+            3,
+            9,
+            12,
+            11,
+            4,
+            14,
+            5,
+            7
+          ]
+        },
+        "n": 47,
+        "g": 149,
+        "path": "PesNews_Weekly/2026-12-21_1000_N3.jpg",
+        "ai": "gemini-3.5-flash-lite"
       }
     },
     "ai": {
