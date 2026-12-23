@@ -22097,24 +22097,24 @@
         "13-0": {
           "hg": 1,
           "ag": 1,
-          "at": 1798006836847,
-          "by": "🤖 bot",
+          "at": 1798011711715,
+          "by": "admin",
           "sb": "user",
           "st": 1798006761693
         },
         "13-1": {
           "hg": 3,
           "ag": 0,
-          "at": 1798006836847,
-          "by": "🤖 bot",
+          "at": 1798011711905,
+          "by": "admin",
           "sb": "user",
           "st": 1798006771222
         },
         "13-5": {
           "hg": 1,
           "ag": 6,
-          "at": 1798008035926,
-          "by": "🤖 bot",
+          "at": 1798011712117,
+          "by": "admin",
           "sb": "user",
           "st": 1798007852687
         }
@@ -24165,8 +24165,8 @@
         "group-G-4-0": {
           "hg": 4,
           "ag": 0,
-          "at": 1798008635040,
-          "by": "🤖 bot",
+          "at": 1798011711440,
+          "by": "admin",
           "sb": "user",
           "st": 1798008442261
         }
@@ -26898,8 +26898,291 @@
         }
       },
       "groupStandings": {},
-      "knockoutBracket": null,
-      "tournamentPhase": "group",
+      "knockoutBracket": {
+        "rounds": [
+          [
+            {
+              "home": 2,
+              "away": 22
+            },
+            {
+              "home": 23,
+              "away": 8
+            },
+            {
+              "home": 16,
+              "away": 9
+            },
+            {
+              "home": 0,
+              "away": 18
+            },
+            {
+              "home": 7,
+              "away": 14
+            },
+            {
+              "home": 10,
+              "away": 3
+            },
+            {
+              "home": 5,
+              "away": 4
+            },
+            {
+              "home": 19,
+              "away": 12
+            }
+          ],
+          [
+            {
+              "home": {
+                "fromRound": 0,
+                "matchId": 0
+              },
+              "away": {
+                "fromRound": 0,
+                "matchId": 1
+              }
+            },
+            {
+              "home": {
+                "fromRound": 0,
+                "matchId": 2
+              },
+              "away": {
+                "fromRound": 0,
+                "matchId": 3
+              }
+            },
+            {
+              "home": {
+                "fromRound": 0,
+                "matchId": 4
+              },
+              "away": {
+                "fromRound": 0,
+                "matchId": 5
+              }
+            },
+            {
+              "home": {
+                "fromRound": 0,
+                "matchId": 6
+              },
+              "away": {
+                "fromRound": 0,
+                "matchId": 7
+              }
+            }
+          ],
+          [
+            {
+              "home": {
+                "fromRound": 1,
+                "matchId": 0
+              },
+              "away": {
+                "fromRound": 1,
+                "matchId": 1
+              }
+            },
+            {
+              "home": {
+                "fromRound": 1,
+                "matchId": 2
+              },
+              "away": {
+                "fromRound": 1,
+                "matchId": 3
+              }
+            }
+          ],
+          [
+            {
+              "home": {
+                "fromRound": 2,
+                "matchId": 0,
+                "isLoser": true
+              },
+              "away": {
+                "fromRound": 2,
+                "matchId": 1,
+                "isLoser": true
+              }
+            }
+          ],
+          [
+            {
+              "home": {
+                "fromRound": 2,
+                "matchId": 0
+              },
+              "away": {
+                "fromRound": 2,
+                "matchId": 1
+              }
+            }
+          ]
+        ],
+        "stageNames": [
+          "Vòng 1/8",
+          "Tứ kết",
+          "Bán kết",
+          "Tranh hạng 3",
+          "Chung kết"
+        ],
+        "qualifiers": [
+          {
+            "teamIdx": 2,
+            "groupName": "G",
+            "position": 2,
+            "points": 8,
+            "gd": 5,
+            "gf": 11
+          },
+          {
+            "teamIdx": 22,
+            "groupName": "F",
+            "position": 1,
+            "points": 7,
+            "gd": 2,
+            "gf": 12
+          },
+          {
+            "teamIdx": 23,
+            "groupName": "B",
+            "position": 2,
+            "points": 4,
+            "gd": -6,
+            "gf": 7
+          },
+          {
+            "teamIdx": 8,
+            "groupName": "E",
+            "position": 2,
+            "points": 9,
+            "gd": 5,
+            "gf": 11
+          },
+          {
+            "teamIdx": 16,
+            "groupName": "D",
+            "position": 1,
+            "points": 10,
+            "gd": 4,
+            "gf": 9
+          },
+          {
+            "teamIdx": 9,
+            "groupName": "C",
+            "position": 2,
+            "points": 6,
+            "gd": 2,
+            "gf": 9
+          },
+          {
+            "teamIdx": 0,
+            "groupName": "A",
+            "position": 1,
+            "points": 10,
+            "gd": 3,
+            "gf": 8
+          },
+          {
+            "teamIdx": 18,
+            "groupName": "H",
+            "position": 2,
+            "points": 7,
+            "gd": 0,
+            "gf": 9
+          },
+          {
+            "teamIdx": 7,
+            "groupName": "H",
+            "position": 1,
+            "points": 10,
+            "gd": 7,
+            "gf": 10
+          },
+          {
+            "teamIdx": 14,
+            "groupName": "D",
+            "position": 2,
+            "points": 4,
+            "gd": -2,
+            "gf": 5
+          },
+          {
+            "teamIdx": 10,
+            "groupName": "G",
+            "position": 1,
+            "points": 8,
+            "gd": 6,
+            "gf": 9
+          },
+          {
+            "teamIdx": 3,
+            "groupName": "B",
+            "position": 1,
+            "points": 10,
+            "gd": 10,
+            "gf": 15
+          },
+          {
+            "teamIdx": 5,
+            "groupName": "C",
+            "position": 1,
+            "points": 10,
+            "gd": 6,
+            "gf": 12
+          },
+          {
+            "teamIdx": 4,
+            "groupName": "F",
+            "position": 2,
+            "points": 6,
+            "gd": 0,
+            "gf": 9
+          },
+          {
+            "teamIdx": 19,
+            "groupName": "E",
+            "position": 1,
+            "points": 9,
+            "gd": 7,
+            "gf": 11
+          },
+          {
+            "teamIdx": 12,
+            "groupName": "A",
+            "position": 2,
+            "points": 7,
+            "gd": 4,
+            "gf": 8
+          }
+        ],
+        "teamIndices": [
+          2,
+          22,
+          23,
+          8,
+          16,
+          9,
+          0,
+          18,
+          7,
+          14,
+          10,
+          3,
+          5,
+          4,
+          19,
+          12
+        ],
+        "seedVersion": 3
+      },
+      "tournamentPhase": "knockout",
       "remind": {
         "Vòng bảng · L3": {
           "date": "2026-12-02",
