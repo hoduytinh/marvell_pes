@@ -30071,5 +30071,13 @@
     "tú": "U091ZP3PTV0",
     "vi": "U048KTKEU14",
     "vyyy": "U077B8ZJG91"
+  },
+  "glassUi": {
+    "all": {
+      "sat": 145
+    },
+    "blue": {},
+    "dark": {},
+    "light": {}
   }
 }
