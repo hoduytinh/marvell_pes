@@ -30073,17 +30073,17 @@
     "vyyy": "U077B8ZJG91"
   },
   "glassUi": {
-    "all": {
-      "blur": 5,
-      "blurS": 45,
-      "sat": 145
-    },
+    "all": {},
     "blue": {},
     "dark": {},
     "light": {
-      "border": 53,
-      "aur": 135,
-      "aurSize": 85
+      "panel": 52,
+      "card": 0,
+      "header": 0,
+      "dlg": 17,
+      "border": 38,
+      "aur": 150,
+      "aurSize": 105
     }
   }
 }
