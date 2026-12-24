@@ -30074,10 +30074,16 @@
   },
   "glassUi": {
     "all": {
+      "blur": 5,
+      "blurS": 45,
       "sat": 145
     },
     "blue": {},
     "dark": {},
-    "light": {}
+    "light": {
+      "border": 53,
+      "aur": 135,
+      "aurSize": 85
+    }
   }
 }
