@@ -3,7 +3,9 @@
 // that has no result yet ONCE: it is stored in Firebase RTDB (the rules forbid overwriting a slot)
 // and only becomes a real result when an admin/mod approves it (committed through amCommit).
 // "Cho gửi lại" bumps season.subRej[key], which points the match at a fresh (empty) slot.
-// Firebase layout: submissions/<system>/<seasonId>/<matchKey>~<n> = { hg, ag, by, ts [, ff] }
+// Firebase layout: submissions/<system>/<seasonId>/<matchKey>~<n> = { hg, ag, by, ts [, ff] [, g] }
+// g = per-game scores of a knock-out series (Bo3/Bo5, ko-games.js) "3-1,0-2,1-1h" (h/a = penalty winner of a
+// drawn game); hg/ag = games won. Approving stores them as results[key].games (like ko-games.js kgSave).
 // ff = max day of an Auto Remind "Không thi đấu" submission (-1 : -1, auto-remind.js arForfeit).
 // 🚩 Report: once a match has a result (or a pending submission) a player disputes it with the right score + a
 // reason → submissions/<system>/<seasonId>/<matchKey>~r<n> = { hg, ag, by, ts, rp }. NEVER auto-approved: only an
@@ -25,8 +27,29 @@ function rsSubOk(sub, key){
   var ok = function(v){ return rsScoreOk(v) || (v === PES_NP && pesNpKey(key)); };
   return ok(sub.hg) && ok(sub.ag);
 }
+function rsIsKo(key){ return typeof kgIsKoKey === 'function' && kgIsKoKey(key); }
+function rsGamesStr(games){
+  return games.map(function(g){ return g.h + '-' + g.a + (g.h === g.a && g.p ? g.p : ''); }).join(',');
+}
+// Per-game scores of a submission (sub.g), only when they add up to the series score hg-ag.
+function rsGames(sub){
+  if(!sub || typeof sub.g !== 'string' || !sub.g) return null;
+  var parts = sub.g.split(','), out = [];
+  if(parts.length > KG_MAX) return null;
+  for(var i = 0; i < parts.length; i++){
+    var m = /^(\d{1,2})-(\d{1,2})([ha]?)$/.exec(parts[i]);
+    if(!m) return null;
+    var g = { h: +m[1], a: +m[2] };
+    if(m[3] && g.h === g.a) g.p = m[3];
+    out.push(g);
+  }
+  var sr = kgSeries(out);
+  return sr.h === sub.hg && sr.a === sub.ag ? out : null;
+}
 function rsScoreTxt(sub){
-  return sub.hg < 0 || sub.ag < 0 ? '🚫 ' + sub.hg + ' : ' + sub.ag + ' (' + rsL('Không thi đấu', 'Not played') + ')' : sub.hg + '-' + sub.ag;
+  if(sub.hg < 0 || sub.ag < 0) return '🚫 ' + sub.hg + ' : ' + sub.ag + ' (' + rsL('Không thi đấu', 'Not played') + ')';
+  var g = rsGames(sub);
+  return sub.hg + '-' + sub.ag + (g ? ' [' + g.map(function(x){ return x.h + '-' + x.a + (x.p ? ' pen' + (x.p === 'h' ? '←' : '→') : ''); }).join(', ') + ']' : '');
 }
 function rsHasResult(s, key){
   var r = s && s.results && s.results[key];
@@ -66,7 +89,11 @@ function rsRepWorth(s, key, sub){
 // Current result of a match as text (pending submission: score for approvers only).
 function rsCurTxt(sid, key){
   var s = state.seasons[sid], r = s.results && s.results[key];
-  if(rsHasResult(s, key)) return rsScoreTxt({ hg: +r.hg, ag: +r.ag });
+  if(rsHasResult(s, key)){
+    var games = typeof kgValidGames === 'function' ? kgValidGames(r) : null;
+    if(games && games.some(function(g){ return g.auto; })) games = null;
+    return rsScoreTxt({ hg: +r.hg, ag: +r.ag, g: games ? rsGamesStr(games) : '' });
+  }
   var sub = rsPending(sid, key);
   return sub ? (rsSeeScore(sub) ? rsScoreTxt(sub) + ' (' + rsL('chờ duyệt', 'awaiting approval') + ')' : rsL('đã gửi, chờ duyệt', 'submitted, awaiting approval')) : '—';
 }
@@ -104,11 +131,15 @@ function rsFetch(){
   });
 }
 
-// extra (optional): { by, ff, rp } → sender label / Auto Remind forfeit marker / 🚩 report reason (report slot).
+// extra (optional): { by, ff, rp, g } → sender label / Auto Remind forfeit marker / 🚩 report reason (report slot) /
+// knock-out per-game scores. Resolves { noGames: true } when Firebase rejected "g" (rules not updated) and only
+// the series score was stored.
 function rsSend(sid, key, hg, ag, extra){
   var s = state.seasons[sid], a = authSession() || {}, rep = !!(extra && extra.rp), body = { hg: hg, ag: ag, by: (extra && extra.by) || a.u, ts: { '.sv': 'timestamp' } };
+  var noGames = false;
   if(extra && extra.ff) body.ff = extra.ff;
   if(rep) body.rp = String(extra.rp).slice(0, 200);
+  if(extra && extra.g) body.g = String(extra.g);
   var url = rsBase() + '/' + encodeURIComponent(rsFbKey(sid)) + '/' + encodeURIComponent(rep ? rsRepSlot(s, key) : rsSlot(s, key)) + '.json';
   var denied = rsL('Không gửi được: trận này đã có người gửi, hoặc Firebase chưa bật quyền "submissions".',
     'Not sent: someone already submitted this match, or Firebase "submissions" rules are missing.');
@@ -119,11 +150,18 @@ function rsSend(sid, key, hg, ag, extra){
   }).then(function(cur){
     if(cur) throw new Error(rep ? rsL('Trận này đã có report đang chờ xử lý.', 'This match already has a report awaiting review.')
       : rsL('Trận này đã có người gửi kết quả.', 'This match already has a submitted result.'));
-    return fetch(url, { method: 'PUT', body: JSON.stringify(body) });
+    return fetch(url, { method: 'PUT', body: JSON.stringify(body) }).then(function(r){
+      if((r.status === 401 || r.status === 403) && body.g){ // rules without "g" yet → keep the series score
+        delete body.g;
+        noGames = true;
+        return fetch(url, { method: 'PUT', body: JSON.stringify(body) });
+      }
+      return r;
+    });
   }).then(function(r){
     if(r.status === 401 || r.status === 403) throw new Error(denied);
     if(!r.ok) throw new Error('HTTP ' + r.status);
-    return rsFetch();
+    return rsFetch().then(function(){ return { noGames: noGames }; });
   });
 }
 
@@ -172,11 +210,19 @@ function rsAutoRun(){
     ms.forEach(function(m){
       if(m.res || !started[m.round]) return;
       var sub = rsPending(sid, m.key);
-      if(sub && (all || rsAutoSender(sub)) && amCommit(sid, m.key, sub.hg, sub.ag)){ rsMark(s, m.key, sub); n++; }
+      if(sub && (all || rsAutoSender(sub)) && rsCommit(sid, m.key, sub)){ rsMark(s, m.key, sub); n++; }
     });
   });
   if(n) toast(rsL('🤖 Tự động duyệt ' + n + ' kết quả', '🤖 Auto-approved ' + n + ' result(s)'));
   return n;
+}
+
+// amCommit + the per-game scores of a knock-out submission (results[key].games, saved by rsMark).
+function rsCommit(sid, key, sub){
+  var ok = amCommit(sid, key, sub.hg, sub.ag), g = ok && rsIsKo(key) ? rsGames(sub) : null;
+  var r = g && state.seasons[sid].results[key];
+  if(r && typeof r === 'object') r.games = g;
+  return ok;
 }
 
 // Approved submission: sender + sent time kept on the result (shown in 📝 Enter results).
@@ -191,7 +237,7 @@ function rsMark(s, key, sub){
 function rsApprove(sid, key){
   var sub = rsPending(sid, key);
   if(!sub || !rsCanReview(sid)) return;
-  var ok = amCommit(sid, key, sub.hg, sub.ag);
+  var ok = rsCommit(sid, key, sub);
   if(ok) rsMark(state.seasons[sid], key, sub);
   toast(ok ? rsL('✅ Đã duyệt & lưu kết quả', '✅ Approved & saved') : rsL('⚠️ Không lưu được, bấm ↗ để nhập trong giải', '⚠️ Not saved, use ↗ to enter it in the season'));
   rsRefreshUi();
@@ -222,7 +268,7 @@ function rsRepApprove(sid, key){
   var t = m ? rsTeams(s, m) : ['', ''];
   if(!confirm(rsL('Áp dụng report của ' + rp.by + '?\n' + t[0] + ' ' + rsCurTxt(sid, key) + ' ' + t[1] + '  →  ' + rsScoreTxt(rp) + '\nLý do: ' + rp.rp,
     'Apply the report of ' + rp.by + '?\n' + t[0] + ' ' + rsCurTxt(sid, key) + ' ' + t[1] + '  →  ' + rsScoreTxt(rp) + '\nReason: ' + rp.rp))) return;
-  var ok = amCommit(sid, key, rp.hg, rp.ag);
+  var ok = rsCommit(sid, key, rp);
   if(ok){ rsMark(s, key, { by: String(rp.by || '?') + ' 🚩', ts: rp.ts }); rsRepClose(s, key); }
   toast(ok ? rsL('✅ Đã áp dụng report & lưu kết quả', '✅ Report applied & saved') : rsL('⚠️ Không lưu được, bấm ↗ để sửa trong giải', '⚠️ Not saved, use ↗ to fix it in the season'));
   rsRefreshUi();
@@ -432,9 +478,75 @@ function rsDialog(){
     else rsDialogSend();
   });
   dlg.addEventListener('keydown', function(e){
-    if(e.key === 'Enter' && e.target && e.target.tagName === 'INPUT'){ e.preventDefault(); rsDialogSend(); }
+    if(e.key === 'Enter' && e.target && e.target.tagName === 'INPUT'){
+      e.preventDefault();
+      if(rsCur && rsCur.ko){ // per-game rows: Enter = next box, send from the last one
+        var ins = [].slice.call(dlg.querySelectorAll('.kg-row input')), i = ins.indexOf(e.target);
+        if(i !== -1 && i < ins.length - 1){ ins[i + 1].focus(); return; }
+      }
+      rsDialogSend();
+    }
   });
+  var pv = function(){ if(rsCur && rsCur.ko) rsKoPreview(); };
+  dlg.addEventListener('input', pv);
+  dlg.addEventListener('change', pv);
   return dlg;
+}
+
+// Score inputs of the dialogs: one score, or up to KG_MAX game rows for a knock-out series (Bo3/Bo5).
+function rsScoreHtml(key, t, mn){
+  if(!rsIsKo(key)) return '<div class="rs-score"><span class="rs-t rs-th no-i18n">' + escapeHtml(t[0]) + '</span>' +
+    '<input type="number" min="' + mn + '" max="99" inputmode="numeric" class="rs-h">' +
+    '<span class="am-dash">-</span>' +
+    '<input type="number" min="' + mn + '" max="99" inputmode="numeric" class="rs-a">' +
+    '<span class="rs-t no-i18n">' + escapeHtml(t[1]) + '</span></div>';
+  var rows = '';
+  for(var i = 0; i < KG_MAX; i++){
+    rows += '<div class="kg-row"><span class="kg-n">' + rsL('Trận ', 'Game ') + (i + 1) + '</span>' +
+      '<input type="number" min="0" max="99" inputmode="numeric" class="kg-h">' +
+      '<span>–</span><input type="number" min="0" max="99" inputmode="numeric" class="kg-a">' +
+      '<select class="kg-p" data-no-search disabled title="' + escapeHtml(rsL('Thắng luân lưu (trận hòa)', 'Penalty winner (drawn game)')) + '">' +
+      '<option value="">Pen: —</option><option value="h">' + escapeHtml(t[0]) + '</option><option value="a">' + escapeHtml(t[1]) + '</option></select></div>';
+  }
+  return '<div class="kg-teams no-i18n"><b>' + escapeHtml(t[0]) + '</b> <span class="muted">vs</span> <b>' + escapeHtml(t[1]) + '</b></div>' +
+    '<div class="muted kg-help">' + rsL('Trận knock-out (Bo3/Bo5): nhập tỉ số TỪNG TRẬN đã đá (tối đa ' + KG_MAX + ', bỏ trống trận không đá). Tỉ số loạt = số trận thắng, tự tính. Trận hòa: chọn đội thắng luân lưu.',
+      'Knock-out match (Bo3/Bo5): enter the score of EACH game played (max ' + KG_MAX + ', leave unplayed games empty). The series score = games won, computed for you. Drawn game: pick the penalty winner.') + '</div>' +
+    '<div class="kg-rows">' + rows + '</div><div class="kg-series rs-series"></div>';
+}
+
+// Knock-out rows → { hg, ag (games won), games, g (sub.g string), err }.
+function rsReadKo(dlg){
+  var games = [], bad = false;
+  dlg.querySelectorAll('.kg-row').forEach(function(r){
+    var h = r.querySelector('.kg-h').value.trim(), a = r.querySelector('.kg-a').value.trim(), p = r.querySelector('.kg-p').value;
+    if(h === '' && a === '') return;
+    if(h === '' || a === '' || !rsScoreOk(+h) || !rsScoreOk(+a)){ bad = true; return; }
+    var g = { h: +h, a: +a };
+    if(g.h === g.a && (p === 'h' || p === 'a')) g.p = p;
+    games.push(g);
+  });
+  var sr = kgSeries(games), x = { hg: sr.h, ag: sr.a, games: games, g: rsGamesStr(games) };
+  if(bad) x.err = rsL('Có trận chưa nhập đủ tỉ số 2 đội (số nguyên 0-99).', 'A game is missing a score (whole numbers 0-99).');
+  else if(!games.length) x.err = rsL('Nhập tỉ số ít nhất 1 trận.', 'Enter the score of at least 1 game.');
+  else if(sr.h === sr.a) x.err = rsL('Loạt đấu chưa có đội thắng (trận hòa: chọn đội thắng luân lưu).', 'The series has no winner yet (drawn game: pick the penalty winner).');
+  return x;
+}
+function rsKoPreview(){
+  var dlg = rsDialog(), out = dlg.querySelector('.rs-series');
+  if(!out || !rsCur) return;
+  dlg.querySelectorAll('.kg-row').forEach(function(r){
+    var h = r.querySelector('.kg-h').value.trim(), a = r.querySelector('.kg-a').value.trim(), p = r.querySelector('.kg-p');
+    var draw = h !== '' && a !== '' && +h === +a;
+    p.disabled = !draw;
+    if(!draw) p.value = '';
+  });
+  var x = rsReadKo(dlg), t = rsCur.names;
+  out.innerHTML = rsL('Tỉ số loạt: ', 'Series: ') + '<span class="no-i18n">' + escapeHtml(t[0]) + '</span> <b>' + x.hg + ' – ' + x.ag + '</b> <span class="no-i18n">' + escapeHtml(t[1]) + '</span>' +
+    (x.err && x.games.length ? ' <span class="kg-warn">' + escapeHtml(x.err) + '</span>' : '');
+}
+function rsFocusFirst(dlg){
+  var h = dlg.querySelector('.rs-h, .kg-h');
+  try { h.focus(); } catch(e){}
 }
 
 function rsOpenDialog(sid, key){
@@ -445,14 +557,10 @@ function rsOpenDialog(sid, key){
     return;
   }
   var t = rsTeams(s, m), dlg = rsDialog();
-  rsCur = { sid: sid, key: key, names: t };
+  rsCur = { sid: sid, key: key, names: t, ko: rsIsKo(key) };
   dlg.innerHTML = '<div class="kg-wrap"><div class="kg-head"><strong>📨 ' + rsL('Gửi kết quả', 'Submit result') + '</strong>' +
     '<div class="muted"><span class="no-i18n">' + escapeHtml(s.name || sid) + '</span> · ' + escapeHtml(String(m.stage)) + '</div></div>' +
-    '<div class="rs-score"><span class="rs-t rs-th no-i18n">' + escapeHtml(t[0]) + '</span>' +
-    '<input type="number" min="0" max="99" inputmode="numeric" class="rs-h">' +
-    '<span class="am-dash">-</span>' +
-    '<input type="number" min="0" max="99" inputmode="numeric" class="rs-a">' +
-    '<span class="rs-t no-i18n">' + escapeHtml(t[1]) + '</span></div>' +
+    rsScoreHtml(key, t, 0) +
     '<div class="rs-warn">⚠️ ' + (hasPerm('autosub')
       ? rsL('Mỗi trận chỉ gửi được 1 lần và KHÔNG sửa được. 🤖 Tài khoản của bạn được tự duyệt: kết quả của vòng đang đá sẽ tự lên hệ thống sau vài phút (trận knock-out vẫn chờ duyệt).',
         'Each match can be submitted ONCE and cannot be edited. 🤖 Your account is auto-approved: results of rounds in progress are saved within a few minutes (knock-out matches still wait for approval).')
@@ -462,8 +570,8 @@ function rsOpenDialog(sid, key){
     '<div class="kg-actions"><button type="button" class="ghost" data-rs-act="cancel">' + rsL('Hủy', 'Cancel') + '</button>' +
     '<button type="button" class="rs-hot" data-rs-act="send">📨 ' + rsL('Gửi', 'Send') + '</button></div></div>';
   if(typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', 'open');
-  var h = dlg.querySelector('.rs-h');
-  try { h.focus(); } catch(e){}
+  if(rsCur.ko) rsKoPreview();
+  rsFocusFirst(dlg);
 }
 
 // 🚩 Report dialog (player): right score + reason.
@@ -475,16 +583,12 @@ function rsOpenRepDialog(sid, key){
     return;
   }
   var t = rsTeams(s, m), dlg = rsDialog(), mn = pesNpKey(key) ? PES_NP : 0;
-  rsCur = { sid: sid, key: key, names: t, rep: true };
+  rsCur = { sid: sid, key: key, names: t, rep: true, ko: rsIsKo(key) };
   dlg.innerHTML = '<div class="kg-wrap"><div class="kg-head"><strong>🚩 ' + rsL('Report kết quả', 'Report a result') + '</strong>' +
     '<div class="muted"><span class="no-i18n">' + escapeHtml(s.name || sid) + '</span> · ' + escapeHtml(String(m.stage)) + '</div></div>' +
     '<div class="rs-cur">' + rsL('Kết quả hiện tại', 'Current result') + ': <b class="no-i18n">' + escapeHtml(t[0]) + ' ' + rsCurTxt(sid, key) + ' ' + escapeHtml(t[1]) + '</b></div>' +
     '<div class="muted rs-cur">' + rsL('Tỉ số đúng', 'Right score') + (mn ? ' (' + rsL('-1 = Không thi đấu', '-1 = Not played') + ')' : '') + ':</div>' +
-    '<div class="rs-score"><span class="rs-t rs-th no-i18n">' + escapeHtml(t[0]) + '</span>' +
-    '<input type="number" min="' + mn + '" max="99" inputmode="numeric" class="rs-h">' +
-    '<span class="am-dash">-</span>' +
-    '<input type="number" min="' + mn + '" max="99" inputmode="numeric" class="rs-a">' +
-    '<span class="rs-t no-i18n">' + escapeHtml(t[1]) + '</span></div>' +
+    rsScoreHtml(key, t, mn) +
     '<label class="rs-why-l">' + rsL('Lý do', 'Reason') + '<textarea class="rs-why-in" maxlength="200" rows="3" placeholder="' +
       escapeHtml(rsL('VD: gửi nhầm tỉ số, đã đá nhưng bị xử -1 : -1, ảnh kết quả ở Slack…', 'E.g. wrong score sent, played but ruled -1 : -1, result photo on Slack…')) + '"></textarea></label>' +
     '<div class="rs-warn">⚠️ ' + rsL('Mỗi trận chỉ có 1 report chờ xử lý. Report KHÔNG tự duyệt: admin/mod kiểm tra rồi áp dụng hoặc bỏ qua bằng tay.',
@@ -493,52 +597,68 @@ function rsOpenRepDialog(sid, key){
     '<div class="kg-actions"><button type="button" class="ghost" data-rs-act="cancel">' + rsL('Hủy', 'Cancel') + '</button>' +
     '<button type="button" class="rs-rep rs-rep-hot" data-rs-act="send">🚩 ' + rsL('Gửi report', 'Send report') + '</button></div></div>';
   if(typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', 'open');
-  var h = dlg.querySelector('.rs-h');
-  try { h.focus(); } catch(e){}
+  if(rsCur.ko) rsKoPreview();
+  rsFocusFirst(dlg);
 }
 
 function rsDialogRepSend(){
   var dlg = rsDialog(), err = dlg.querySelector('.rs-err'), btn = dlg.querySelector('[data-rs-act="send"]'), cur = rsCur;
-  var hv = dlg.querySelector('.rs-h').value.trim(), av = dlg.querySelector('.rs-a').value.trim(), why = dlg.querySelector('.rs-why-in').value.trim();
-  var hg = +hv, ag = +av;
-  if(hv === '' || av === '' || !rsSubOk({ hg: hg, ag: ag }, cur.key)){
-    err.textContent = pesNpKey(cur.key) ? rsL('Nhập đủ tỉ số 2 đội (số nguyên 0-99, hoặc -1 = Không thi đấu).', 'Enter both scores (whole numbers 0-99, or -1 = Not played).')
-      : rsL('Nhập đủ tỉ số 2 đội (số nguyên 0-99).', 'Enter both scores (whole numbers 0-99).');
-    return;
+  var why = dlg.querySelector('.rs-why-in').value.trim(), ko = cur.ko ? rsReadKo(dlg) : null, hg, ag;
+  if(ko){
+    if(ko.err){ err.textContent = ko.err; return; }
+    hg = ko.hg; ag = ko.ag;
+  } else {
+    var hv = dlg.querySelector('.rs-h').value.trim(), av = dlg.querySelector('.rs-a').value.trim();
+    hg = +hv; ag = +av;
+    if(hv === '' || av === '' || !rsSubOk({ hg: hg, ag: ag }, cur.key)){
+      err.textContent = pesNpKey(cur.key) ? rsL('Nhập đủ tỉ số 2 đội (số nguyên 0-99, hoặc -1 = Không thi đấu).', 'Enter both scores (whole numbers 0-99, or -1 = Not played).')
+        : rsL('Nhập đủ tỉ số 2 đội (số nguyên 0-99).', 'Enter both scores (whole numbers 0-99).');
+      return;
+    }
   }
   if(!why){ err.textContent = rsL('Nhập lý do report.', 'Enter the reason of the report.'); return; }
-  var txt = cur.names[0] + ' ' + rsScoreTxt({ hg: hg, ag: ag }) + ' ' + cur.names[1];
+  var txt = cur.names[0] + ' ' + rsScoreTxt({ hg: hg, ag: ag, g: ko ? ko.g : '' }) + ' ' + cur.names[1];
   if(!confirm(rsL('Gửi report: ' + txt + '?\nLý do: ' + why, 'Send the report: ' + txt + '?\nReason: ' + why))) return;
   btn.disabled = true;
   err.textContent = '';
-  rsSend(cur.sid, cur.key, hg, ag, { rp: why }).then(function(){
+  rsSend(cur.sid, cur.key, hg, ag, { rp: why, g: ko ? ko.g : '' }).then(function(res){
     dlg.close();
-    toast(rsL('🚩 Đã gửi report, chờ admin/mod xử lý', '🚩 Report sent, awaiting an admin/mod'));
+    toast(rsL('🚩 Đã gửi report, chờ admin/mod xử lý', '🚩 Report sent, awaiting an admin/mod') + rsNoGamesTxt(res));
   }).catch(function(e){
     err.textContent = String(e.message || e);
     rsFetch();
   }).then(function(){ btn.disabled = false; });
 }
 
+function rsNoGamesTxt(res){
+  return res && res.noGames ? rsL(' (⚠️ chưa lưu được tỉ số từng trận, chỉ có tỉ số loạt)', ' (⚠️ per-game scores not stored, series score only)') : '';
+}
+
 function rsDialogSend(){
   var dlg = rsDialog(), err = dlg.querySelector('.rs-err'), btn = dlg.querySelector('[data-rs-act="send"]');
   if(!rsCur || !btn || btn.disabled) return;
   if(rsCur.rep){ rsDialogRepSend(); return; }
-  var hv = dlg.querySelector('.rs-h').value.trim(), av = dlg.querySelector('.rs-a').value.trim();
-  var hg = +hv, ag = +av;
-  if(hv === '' || av === '' || !rsScoreOk(hg) || !rsScoreOk(ag)){
-    err.textContent = rsL('Nhập đủ tỉ số 2 đội (số nguyên 0-99).', 'Enter both scores (whole numbers 0-99).');
-    return;
+  var ko = rsCur.ko ? rsReadKo(dlg) : null, hg, ag;
+  if(ko){
+    if(ko.err){ err.textContent = ko.err; return; }
+    hg = ko.hg; ag = ko.ag;
+  } else {
+    var hv = dlg.querySelector('.rs-h').value.trim(), av = dlg.querySelector('.rs-a').value.trim();
+    hg = +hv; ag = +av;
+    if(hv === '' || av === '' || !rsScoreOk(hg) || !rsScoreOk(ag)){
+      err.textContent = rsL('Nhập đủ tỉ số 2 đội (số nguyên 0-99).', 'Enter both scores (whole numbers 0-99).');
+      return;
+    }
   }
-  var cur = rsCur;
-  if(!confirm(rsL('Gửi kết quả ' + cur.names[0] + ' ' + hg + '-' + ag + ' ' + cur.names[1] + '?\nSau khi gửi sẽ KHÔNG sửa được.',
-    'Submit ' + cur.names[0] + ' ' + hg + '-' + ag + ' ' + cur.names[1] + '?\nIt cannot be edited afterwards.'))) return;
+  var cur = rsCur, txt = cur.names[0] + ' ' + rsScoreTxt({ hg: hg, ag: ag, g: ko ? ko.g : '' }) + ' ' + cur.names[1];
+  if(!confirm(rsL('Gửi kết quả ' + txt + '?\nSau khi gửi sẽ KHÔNG sửa được.',
+    'Submit ' + txt + '?\nIt cannot be edited afterwards.'))) return;
   btn.disabled = true;
   err.textContent = '';
-  rsSend(cur.sid, cur.key, hg, ag).then(function(){
+  rsSend(cur.sid, cur.key, hg, ag, ko ? { g: ko.g } : null).then(function(res){
     dlg.close();
-    toast(hasPerm('autosub') ? rsL('🤖 Đã gửi, kết quả sẽ tự lên hệ thống sau vài phút', '🤖 Sent, it will be saved automatically within a few minutes')
-      : rsL('📨 Đã gửi, chờ admin/mod duyệt', '📨 Sent, awaiting approval'));
+    toast((hasPerm('autosub') ? rsL('🤖 Đã gửi, kết quả sẽ tự lên hệ thống sau vài phút', '🤖 Sent, it will be saved automatically within a few minutes')
+      : rsL('📨 Đã gửi, chờ admin/mod duyệt', '📨 Sent, awaiting approval')) + rsNoGamesTxt(res));
   }).catch(function(e){
     err.textContent = String(e.message || e);
     rsFetch();
