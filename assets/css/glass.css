@@ -1,0 +1,195 @@
+/* =============================================================================
+   Marvell PES Club — Glassmorphism / Soft UI layer (loaded AFTER styles.css)
+   - Re-maps the theme tokens to translucent "glass" values + adds an aurora
+     backdrop so the frosted surfaces have colour to show through.
+   - backdrop-filter is used ONLY on floating / sticky surfaces (header, tabs,
+     dialogs, popovers, toast). In-flow cards only have the aurora behind them,
+     so they get translucency + sheen instead (cheaper, and no stacking-context /
+     fixed-containing-block side effects on their children).
+   - Solid copies (--bg-solid / --panel-solid / --card-solid) are kept for places
+     that need an opaque colour (body, html2canvas snapshots, export window).
+   - FIFA cards (.fifa-card) are intentionally untouched (html2canvas-safe).
+   ========================================================================== */
+
+/* ---- 1. Tokens ---- */
+:root{
+  /* Blue (default) */
+  --bg-solid:#0b1533; --panel-solid:#0e1b44; --card-solid:#0c1a3b;
+  --bg:rgba(5,12,36,.45);
+  --panel:rgba(20,38,92,.46);
+  --card:rgba(255,255,255,.05);
+  --surface-2:rgba(255,255,255,.07);
+  --hover:rgba(255,255,255,.12);
+  --border:rgba(160,200,255,.16);
+  --header-bg:rgba(10,22,58,.5);
+  --th-bg:rgba(16,31,76,.94);
+  --chip-bg:rgba(255,255,255,.06);
+  --row-hover:rgba(56,189,248,.08);
+  --danger-bg:rgba(239,68,68,.12); --danger-border:rgba(239,68,68,.38);
+  --dlg-bg:rgba(14,28,70,.8);
+  --pop-bg:rgba(14,27,68,.94);
+  --glass-hi:inset 0 1px 0 rgba(255,255,255,.1);
+  --glass-sheen:rgba(255,255,255,.07);
+  --glass-blur:saturate(170%) blur(18px);
+  --glass-blur-strong:saturate(180%) blur(28px);
+  --glass-lift:1px;
+  --glass-scrim-blur:8px;
+  --field-shadow:inset 0 1px 2px rgba(0,0,0,.25);
+  --header-shadow:0 10px 30px -18px rgba(0,0,0,.7);
+  --scroll-thumb:rgba(148,180,230,.3);
+  --dlg-scrim:rgba(2,6,23,.45);
+  --glow:0 8px 22px -6px rgba(56,189,248,.55);
+  --shadow-1:inset 0 1px 0 rgba(255,255,255,.08),0 10px 30px -8px rgba(2,6,23,.45);
+  --shadow-2:inset 0 1px 0 rgba(255,255,255,.1),0 30px 80px -10px rgba(2,6,23,.6);
+  --radius-sm:10px; --radius:14px; --radius-lg:20px;
+  --body-bg:linear-gradient(160deg,#0c1a48 0%,#0a1433 45%,#060c22 100%);
+  --aurora:
+    radial-gradient(38% 45% at 8% 4%, rgba(56,189,248,.32), transparent 70%),
+    radial-gradient(34% 40% at 94% 8%, rgba(139,92,246,.3), transparent 70%),
+    radial-gradient(40% 45% at 80% 98%, rgba(16,185,129,.2), transparent 70%),
+    radial-gradient(30% 36% at 2% 94%, rgba(236,72,153,.16), transparent 70%);
+}
+:root[data-theme="dark"]{
+  --bg-solid:#0b1020; --panel-solid:#111731; --card-solid:#0f172a;
+  --bg:rgba(4,7,18,.5);
+  --panel:rgba(24,30,58,.5);
+  --card:rgba(255,255,255,.04);
+  --surface-2:rgba(255,255,255,.06);
+  --hover:rgba(255,255,255,.1);
+  --border:rgba(148,163,220,.15);
+  --header-bg:rgba(10,13,28,.55);
+  --th-bg:rgba(18,24,48,.95);
+  --row-hover:rgba(59,130,246,.08);
+  --dlg-bg:rgba(17,23,49,.82);
+  --pop-bg:rgba(17,23,49,.95);
+  --glow:0 8px 22px -6px rgba(59,130,246,.6);
+  --body-bg:linear-gradient(160deg,#0d1128 0%,#0b1020 50%,#05070f 100%);
+  --aurora:
+    radial-gradient(38% 45% at 8% 4%, rgba(59,130,246,.22), transparent 70%),
+    radial-gradient(34% 40% at 94% 8%, rgba(139,92,246,.22), transparent 70%),
+    radial-gradient(40% 45% at 80% 98%, rgba(14,165,233,.12), transparent 70%),
+    radial-gradient(30% 36% at 2% 94%, rgba(244,63,94,.1), transparent 70%);
+}
+:root[data-theme="light"]{
+  --bg-solid:#f3f6fb; --panel-solid:#ffffff; --card-solid:#f8fafc;
+  --bg:rgba(241,245,251,.65);
+  --panel:rgba(255,255,255,.58);
+  --card:rgba(255,255,255,.55);
+  --surface-2:rgba(255,255,255,.72);
+  --hover:rgba(255,255,255,.95);
+  --border:rgba(148,163,184,.32);
+  --header-bg:rgba(255,255,255,.55);
+  --th-bg:rgba(248,250,252,.96);
+  --chip-bg:rgba(255,255,255,.6);
+  --row-line:rgba(15,23,42,.07);
+  --row-hover:rgba(37,99,235,.06);
+  --danger-bg:rgba(254,226,226,.65); --danger-border:rgba(220,38,38,.3);
+  --dlg-bg:rgba(255,255,255,.8);
+  --pop-bg:rgba(255,255,255,.96);
+  --glass-hi:inset 0 1px 0 rgba(255,255,255,.9);
+  --glass-sheen:rgba(255,255,255,.35);
+  --field-shadow:inset 0 1px 2px rgba(15,23,42,.06);
+  --header-shadow:0 10px 30px -18px rgba(30,41,99,.35);
+  --scroll-thumb:rgba(100,116,139,.35);
+  --dlg-scrim:rgba(15,23,42,.25);
+  --glow:0 8px 22px -6px rgba(37,99,235,.5);
+  --shadow-1:inset 0 1px 0 rgba(255,255,255,.8),0 10px 30px -10px rgba(30,41,99,.18);
+  --shadow-2:inset 0 1px 0 rgba(255,255,255,.8),0 30px 80px -12px rgba(30,41,99,.3);
+  --body-bg:linear-gradient(160deg,#eef2ff 0%,#f5f7fd 50%,#eaf6f6 100%);
+  --aurora:
+    radial-gradient(38% 45% at 8% 4%, rgba(96,165,250,.38), transparent 70%),
+    radial-gradient(34% 40% at 94% 8%, rgba(192,132,252,.32), transparent 70%),
+    radial-gradient(40% 45% at 80% 98%, rgba(52,211,153,.26), transparent 70%),
+    radial-gradient(30% 36% at 2% 94%, rgba(251,146,160,.26), transparent 70%);
+}
+/* No backdrop-filter support or user asks for less transparency -> opaque floating surfaces */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root,:root[data-theme]{--dlg-bg:var(--panel-solid);--pop-bg:var(--panel-solid);--header-bg:var(--panel-solid)}
+}
+@media (prefers-reduced-transparency:reduce){
+  :root,:root[data-theme]{
+    --bg:var(--bg-solid);--panel:var(--panel-solid);--card:var(--card-solid);
+    --dlg-bg:var(--panel-solid);--pop-bg:var(--panel-solid);--header-bg:var(--panel-solid)
+  }
+}
+@media (max-width:760px){
+  :root{--glass-blur:saturate(160%) blur(12px);--glass-blur-strong:saturate(170%) blur(16px)}
+}
+
+/* ---- 2. Backdrop ---- */
+body{background-color:var(--bg-solid)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--aurora)}
+*{scrollbar-color:var(--scroll-thumb) transparent}
+::-webkit-scrollbar-thumb{background-color:var(--scroll-thumb)}
+option,optgroup{background-color:var(--panel-solid);color:var(--text)}
+
+/* ---- 3. In-flow glass surfaces (translucent + sheen, no blur) ---- */
+.card,.ss-sec,.rec-sec,.gd-card,.lg-card,.lg-kpi{
+  background-image:linear-gradient(155deg,var(--glass-sheen) 0%,transparent 38%);
+}
+.ov-stat,.ss-lead,.am-season,.sn-paper{box-shadow:var(--glass-hi)}
+.logo{border-radius:var(--radius-lg)}
+/* Small badges / absolutely placed tiles sit over other content -> keep them opaque */
+.fc-rank,.de-tree-match{background:var(--card-solid)}
+
+/* ---- 4. Floating glass surfaces (blurred) ---- */
+header{
+  background:var(--header-bg);
+  backdrop-filter:var(--glass-blur-strong);-webkit-backdrop-filter:var(--glass-blur-strong);
+  border-bottom-color:var(--border);box-shadow:var(--header-shadow)
+}
+.view-tabs{
+  background:var(--header-bg);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  padding:5px;gap:6px;border-radius:999px
+}
+.view-tab{border-radius:999px}
+.view-tab.active,.view-tab.active:hover:not(:disabled){box-shadow:var(--glow)}
+
+/* Dialogs: inline styles set background:var(--card) -> force the frosted surface */
+dialog{
+  background:var(--dlg-bg) !important;
+  backdrop-filter:var(--glass-blur-strong);-webkit-backdrop-filter:var(--glass-blur-strong);
+  border-radius:var(--radius-lg) !important;box-shadow:var(--shadow-2)
+}
+dialog::backdrop{background:var(--dlg-scrim);backdrop-filter:blur(var(--glass-scrim-blur,8px)) saturate(120%);-webkit-backdrop-filter:blur(var(--glass-scrim-blur,8px)) saturate(120%)}
+.dlg-head{background:var(--th-bg)}
+
+/* Header dropdown lives inside the (blurred) header -> its own blur cannot see the page, keep it near-opaque */
+.hmenu-panel{background:var(--pop-bg);border-radius:var(--radius)}
+.sel-search-pop{
+  background:var(--pop-bg);border-radius:var(--radius);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)
+}
+.toast,.am-back{
+  background:var(--dlg-bg);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)
+}
+.toast{border-radius:var(--radius)}
+
+/* ---- 5. Soft UI controls ---- */
+select,textarea,
+input[type="number"],input[type="text"],input[type="password"],input[type="search"],input[type="url"]{box-shadow:var(--field-shadow)}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px var(--focus-ring)}
+button.primary{box-shadow:var(--glow),inset 0 1px 0 rgba(255,255,255,.25)}
+button.primary:hover:not(:disabled){transform:translateY(calc(var(--glass-lift) * -1))}
+button.primary:active:not(:disabled){transform:translateY(1px)}
+button.primary:focus-visible{box-shadow:0 0 0 3px var(--focus-ring),var(--glow)}
+.chip{box-shadow:var(--glass-hi)}
+
+/* Header icon bar: frosted round-square buttons with a soft lift on hover */
+.header-actions>button,.header-actions>.hmenu>summary,.header-actions>select{border-radius:12px;box-shadow:var(--glass-hi)}
+.header-actions>.hmenu:not([open])>summary:not(:hover){background:var(--surface-2)}
+.header-actions>button:hover:not(:disabled),.header-actions>.hmenu>summary:hover{transform:translateY(calc(var(--glass-lift) * -1));box-shadow:var(--glass-hi),0 8px 18px -10px var(--accent)}
+.header-actions>button.primary{box-shadow:var(--glow)}
+
+/* ---- 6. Fixtures / overview ---- */
+.fixture{border-radius:12px;transition:border-color .15s,box-shadow .2s,background-color .15s}
+.fixture:not(.cup-match):not(.de-match):hover{box-shadow:0 0 0 1px var(--focus-ring),0 10px 24px -14px var(--accent)}
+.card:hover{box-shadow:var(--shadow-1),0 0 0 var(--glass-card-ring,0px) var(--focus-ring)}
+.overview{box-shadow:var(--shadow-1)}
+
+@media (prefers-reduced-motion:reduce){
+  button.primary:hover:not(:disabled),
+  .header-actions>button:hover:not(:disabled),.header-actions>.hmenu>summary:hover{transform:none}
+}

@@ -211,7 +211,8 @@ function renderSnapshotBlob(html2canvas, build, bg, withImages){
 }
 
 function captureNodeSnapshot(build){
-  var bg = getComputedStyle(document.documentElement).getPropertyValue('--panel').trim() || '#0e1b44';
+  var cs = getComputedStyle(document.documentElement);
+  var bg = cs.getPropertyValue('--panel-solid').trim() || cs.getPropertyValue('--panel').trim() || '#0e1b44';
   return loadHtml2Canvas().then(function(html2canvas){
     return renderSnapshotBlob(html2canvas, build, bg, true).catch(function(err){
       // Last resort: a canvas still got tainted -> export without logos.
@@ -249,11 +250,11 @@ function downloadBlob(doc, blob, name){
 function exportThemeCss(){
   var cs = getComputedStyle(document.documentElement);
   function v(name, def){ return cs.getPropertyValue(name).trim() || def; }
-  return 'body{margin:0;padding:20px;background:' + v('--bg', '#0b1533') + ';color:' + v('--text', '#e7eeff') + ';' +
+  return 'body{margin:0;padding:20px;background:' + v('--bg-solid', v('--bg', '#0b1533')) + ';color:' + v('--text', '#e7eeff') + ';' +
       'font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}' +
     'h3{margin:0 0 12px;font-size:18px}' +
     'textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit;font-size:15px;padding:8px;border-radius:8px;' +
-      'background:' + v('--panel', '#0e1b44') + ';color:inherit;border:1px solid ' + v('--border', '#1e3a5f') + '}' +
+      'background:' + v('--panel-solid', v('--panel', '#0e1b44')) + ';color:inherit;border:1px solid ' + v('--border', '#1e3a5f') + '}' +
     'img.preview{display:block;max-width:100%;margin:12px 0;border:1px solid ' + v('--border', '#1e3a5f') + ';border-radius:8px}' +
     '.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}' +
     'button{font:inherit;font-size:14px;padding:8px 14px;border-radius:8px;cursor:pointer;color:inherit;' +

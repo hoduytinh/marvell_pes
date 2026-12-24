@@ -49,9 +49,14 @@
       try { t = localStorage.getItem('pes-theme') || 'blue'; } catch(_) {}
       document.documentElement.setAttribute('data-theme', t === 'white' ? 'light' : (t === 'dark' ? 'dark' : 'blue'));
       document.write('<link rel="stylesheet" href="assets/css/styles.css?v=' + v + '" />');
+      // Glass UI tuner (features/glass-tune.js) caches its generated CSS so it applies before first paint.
+      var gOff = false, gCss = '';
+      try { gOff = localStorage.getItem('pesGlassOff') === '1'; gCss = localStorage.getItem('pesGlassCss') || ''; } catch(_) {}
+      if (!gOff) document.write('<link rel="stylesheet" href="assets/css/glass.css?v=' + v + '" />');
+      if (!gOff && gCss) { var gs = document.createElement('style'); gs.id = 'pesGlassTune'; gs.textContent = gCss; document.head.appendChild(gs); }
     })();
   </script>
-  <noscript><link rel="stylesheet" href="assets/css/styles.css" /></noscript>
+  <noscript><link rel="stylesheet" href="assets/css/styles.css" /><link rel="stylesheet" href="assets/css/glass.css" /></noscript>
 </head>
 <body>
   <header>
@@ -109,6 +114,7 @@
         <button id="btnCloudConfig" class="ghost superAdminOnly hidden" title="Cấu hình GitHub Cloud Sync">☁️ Cloud</button>
         <button id="btnSystems" class="ghost superAdminOnly hidden" title="Quản lý hệ thống, tài khoản và quyền hạn">🗂️ Hệ thống &amp; User</button>
         <button id="btnCloudSyncToggle" class="ghost" title="Bật/tắt tự động đồng bộ dữ liệu lên server">Sync: ON</button>
+        <button id="btnGlassTune" class="ghost no-i18n" title="Glass UI">🪟 Glass UI</button>
     </div>
   </details>
 
@@ -526,6 +532,7 @@
       load('assets/js/features/auto-ai.js');
       load('assets/js/features/teo-bot.js');
       load('assets/js/features/guide.js');
+      load('assets/js/features/glass-tune.js');
       load('assets/js/features/pes-ranking.js');
       load('assets/js/features/ko-games.js');
       load('assets/js/features/player-links.js');

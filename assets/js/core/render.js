@@ -92,6 +92,7 @@
 
     function refreshAll(){
       // Refresh season UI and all rendering
+      if(typeof gtApplySaved === 'function') gtApplySaved();
       refreshSeasonUI();
       
       var s = activeSeason();
