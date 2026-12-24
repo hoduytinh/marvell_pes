@@ -431,14 +431,28 @@ function careerStarsHtml(medals){
 }
 
 // Streak tracker: cur/best for win, unbeaten, lose, winless.
-function streakAcc(){ return { cur: { win: 0, unbeaten: 0, lose: 0, winless: 0 }, best: { win: 0, unbeaten: 0, lose: 0, winless: 0 } }; }
-function streakPush(acc, r){
-  var c = acc.cur;
-  c.win = r === 'W' ? c.win + 1 : 0;
-  c.unbeaten = r !== 'L' ? c.unbeaten + 1 : 0;
-  c.lose = r === 'L' ? c.lose + 1 : 0;
-  c.winless = r !== 'W' ? c.winless + 1 : 0;
-  Object.keys(c).forEach(function(k){ if(c[k] > acc.best[k]) acc.best[k] = c[k]; });
+// cur/best count within one season only: the current run restarts when `m` belongs to another season.
+// bestIn[k] = season name of the best run.
+// all.cur/all.best = all-time runs (across seasons); all.span[k] = "first season → last season" of the best run.
+function streakZero(){ return { win: 0, unbeaten: 0, lose: 0, winless: 0 }; }
+function streakAcc(){ return { sid: null, cur: streakZero(), best: streakZero(), bestIn: {}, all: { cur: streakZero(), best: streakZero(), from: {}, span: {} } }; }
+function streakPush(acc, r, m){
+  var c = acc.cur, A = acc.all, season = m ? m.season : '';
+  if(m && m.sid !== acc.sid){
+    acc.sid = m.sid;
+    Object.keys(c).forEach(function(k){ c[k] = 0; });
+  }
+  [c, A.cur].forEach(function(x){
+    x.win = r === 'W' ? x.win + 1 : 0;
+    x.unbeaten = r !== 'L' ? x.unbeaten + 1 : 0;
+    x.lose = r === 'L' ? x.lose + 1 : 0;
+    x.winless = r !== 'W' ? x.winless + 1 : 0;
+  });
+  Object.keys(c).forEach(function(k){ if(c[k] > acc.best[k]){ acc.best[k] = c[k]; acc.bestIn[k] = season; } });
+  Object.keys(A.cur).forEach(function(k){
+    if(A.cur[k] === 1) A.from[k] = season;
+    if(A.cur[k] > A.best[k]){ A.best[k] = A.cur[k]; A.span[k] = A.from[k] === season ? season : A.from[k] + ' → ' + season; }
+  });
 }
 
 function careerResult(gf, ga){ return pesOutcome(gf, ga); }
@@ -450,7 +464,7 @@ function teamCareer(cd, name){
     var isHome = m.home === name, gf = isHome ? m.hg : m.ag, ga = isHome ? m.ag : m.hg;
     var x = { m: m, i: i, isHome: isHome, gf: gf, ga: ga, opp: isHome ? m.away : m.home, r: careerResult(gf, ga) };
     list.push(x);
-    streakPush(acc, x.r);
+    streakPush(acc, x.r, m);
     var pre = isHome ? m.eloH : m.eloA, post = pre + (isHome ? m.eloD : -m.eloD);
     var ss = bySeason[m.sid];
     if(!ss){ ss = bySeason[m.sid] = { sid: m.sid, name: m.season, mode: m.mode, po: m.po, P: 0, W: 0, D: 0, L: 0, GF: 0, GA: 0, eloStart: pre }; sOrder.push(m.sid); }
@@ -503,7 +517,7 @@ function careerRecords(cd, onlyMaster){
   var streaks = {}, pairs = {};
   cd.hist.forEach(function(m){
     [[m.home, m.hg, m.ag], [m.away, m.ag, m.hg]].forEach(function(x){
-      streakPush(streaks[x[0]] || (streaks[x[0]] = streakAcc()), careerResult(x[1], x[2]));
+      streakPush(streaks[x[0]] || (streaks[x[0]] = streakAcc()), careerResult(x[1], x[2]), m);
     });
     var a = m.home < m.away ? m.home : m.away, b = a === m.home ? m.away : m.home, k = a + '\u0000' + b;
     var p = pairs[k] || (pairs[k] = { a: a, b: b, P: 0, W: 0, D: 0, L: 0 });
@@ -518,6 +532,7 @@ function careerRecords(cd, onlyMaster){
       .slice(0, n || 3).map(function(x){ return { team: x.t.name, value: fmt ? fmt(x.v, x.t) : String(x.v) }; });
   }
   var minP = 20, M = crL(' trận', ' matches');
+  var ONE = crL('trong 1 giải', 'within one season'), ALL = crL('toàn thời gian', 'all-time');
   var matches = cd.hist.filter(function(m){ return ok(m.home) && ok(m.away); });
   function topMatches(fn){
     return matches.slice().sort(function(a, b){ return fn(b) - fn(a) || (b.hg + b.ag) - (a.hg + a.ag); }).slice(0, 3)
@@ -527,10 +542,13 @@ function careerRecords(cd, onlyMaster){
     .map(function(t){ return { name: t.name, c: medalCount(t.list), score: t.pts }; })
     .sort(function(a, b){ return b.score - a.score || b.c.gold - a.c.gold || b.c.silver - a.c.silver || b.c.bronze - a.c.bronze; }).slice(0, 3)
     .map(function(x){ return { team: x.name, value: x.score + crL(' điểm', ' pts'), sub: '🥇' + x.c.gold + ' 🥈' + x.c.silver + ' 🥉' + x.c.bronze }; });
-  var streakTop = function(kind){
-    return teams.map(function(t){ return { team: t.name, v: streaks[t.name] ? streaks[t.name].best[kind] : 0 }; })
+  var streakTop = function(kind, allTime){
+    return teams.map(function(t){
+      var s = streaks[t.name];
+      return { team: t.name, v: s ? (allTime ? s.all.best[kind] : s.best[kind]) : 0, sub: s ? (allTime ? s.all.span[kind] : s.bestIn[kind]) : '' };
+    })
       .filter(function(x){ return x.v > 0; }).sort(function(a, b){ return b.v - a.v; }).slice(0, 3)
-      .map(function(x){ return { team: x.team, value: x.v + M }; });
+      .map(function(x){ return { team: x.team, value: x.v + M, sub: x.sub || '' }; });
   };
   var rivalry = Object.keys(pairs).map(function(k){ return pairs[k]; })
     .filter(function(p){ return ok(p.a) && ok(p.b); })
@@ -540,8 +558,10 @@ function careerRecords(cd, onlyMaster){
   return [
     { grp: 'top', icon: '🏆', title: crL('Nhiều danh hiệu nhất', 'Most trophies'), items: tro },
     { grp: 'top', icon: '📈', title: crL('Elo cao nhất mọi thời đại', 'Highest Elo of all time'), items: topTeams(function(t){ return Math.round(t.peak); }) },
-    { grp: 'streak', icon: '🔥', title: crL('Chuỗi thắng dài nhất', 'Longest winning streak'), items: streakTop('win') },
-    { grp: 'streak', icon: '🛡️', title: crL('Chuỗi bất bại dài nhất', 'Longest unbeaten run'), items: streakTop('unbeaten') },
+    { grp: 'streak', icon: '🔥', title: crL('Chuỗi thắng dài nhất', 'Longest winning streak'), tag: ONE, items: streakTop('win') },
+    { grp: 'streak', icon: '🔥', title: crL('Chuỗi thắng dài nhất', 'Longest winning streak'), tag: ALL, items: streakTop('win', true) },
+    { grp: 'streak', icon: '🛡️', title: crL('Chuỗi bất bại dài nhất', 'Longest unbeaten run'), tag: ONE, items: streakTop('unbeaten') },
+    { grp: 'streak', icon: '🛡️', title: crL('Chuỗi bất bại dài nhất', 'Longest unbeaten run'), tag: ALL, items: streakTop('unbeaten', true) },
     { grp: 'match', icon: '💥', title: crL('Trận thắng đậm nhất', 'Biggest wins'), items: topMatches(function(m){ return Math.abs(m.hg - m.ag); }) },
     { grp: 'match', icon: '🎆', title: crL('Trận nhiều bàn nhất', 'Highest-scoring matches'), items: topMatches(function(m){ return m.hg + m.ag; }) },
     { grp: 'top', icon: '🎯', title: crL('Tỉ lệ thắng cao nhất (≥ ', 'Best win rate (≥ ') + minP + M + ')', items: topTeams(function(t){ return t.W / t.P; }, function(t){ return t.P >= minP; }, function(v){ return Math.round(v * 100) + '%'; }) },
@@ -553,7 +573,8 @@ function careerRecords(cd, onlyMaster){
     { grp: 'top', icon: '🎮', title: crL('Nhiều trận nhất', 'Most matches played'), items: topTeams(function(t){ return t.P; }, null, function(v){ return v + M; })
       .map(function(it){ var t = cd.elo[it.team]; if(t && t.DP) it.sub = crL('+ ', '+ ') + t.DP + crL(' trận đôi', ' doubles'); return it; }) },
     { grp: 'match', icon: '⚔️', title: crL('Cặp đấu kinh điển', 'Classic rivalries'), items: rivalry },
-    { grp: 'streak', icon: '😬', title: crL('Chuỗi thua dài nhất', 'Longest losing streak'), items: streakTop('lose') }
+    { grp: 'streak', icon: '😬', title: crL('Chuỗi thua dài nhất', 'Longest losing streak'), tag: ONE, items: streakTop('lose') },
+    { grp: 'streak', icon: '😬', title: crL('Chuỗi thua dài nhất', 'Longest losing streak'), tag: ALL, items: streakTop('lose', true) }
   ].concat(careerFunRecords(cd, teams, pairs, matches, ok, topTeams, minP, M));
 }
 
@@ -714,7 +735,7 @@ function careerStreakAt(cd, name, i){
     var m = cd.hist[j];
     if(m.home !== name && m.away !== name) continue;
     if(j === i) before = JSON.parse(JSON.stringify(acc.cur));
-    streakPush(acc, m.home === name ? careerResult(m.hg, m.ag) : careerResult(m.ag, m.hg));
+    streakPush(acc, m.home === name ? careerResult(m.hg, m.ag) : careerResult(m.ag, m.hg), m);
   }
   return { before: before || acc.cur, after: acc.cur };
 }
@@ -908,11 +929,16 @@ function renderCareerHtml(cd, name){
       return '<tr><td>' + crTeam(o.name) + '</td><td>' + o.P + '</td><td>' + o.W + '-' + o.D + '-' + o.L + '</td><td>' + o.GF + '-' + o.GA + '</td><td>' + crPct(o.W, o.P) + '</td></tr>';
     }).join('') + '</tbody></table></div>');
 
-  var b = tc.streaks.best, M = crL(' trận', ' matches');
+  var S = tc.streaks, M = crL(' trận', ' matches');
+  var sLine = function(k, label){
+    var one = S.best[k], all = S.all.best[k];
+    return '<li><span class="muted">' + label + ':</span> ' + one + M + (one && S.bestIn[k] ? ' <span class="muted">(' + escapeHtml(S.bestIn[k]) + ')</span>' : '') +
+      ' · <span class="muted">' + crL('toàn thời gian', 'all-time') + ':</span> ' + all + M + (all && S.all.span[k] ? ' <span class="muted">(' + escapeHtml(S.all.span[k]) + ')</span>' : '') + '</li>';
+  };
   html += crSection(crL('Kỷ lục cá nhân', 'Personal records'), '<ul class="cr-list">' +
-    '<li><span class="muted">' + crL('Chuỗi thắng dài nhất', 'Longest winning streak') + ':</span> ' + b.win + M + '</li>' +
-    '<li><span class="muted">' + crL('Chuỗi bất bại dài nhất', 'Longest unbeaten run') + ':</span> ' + b.unbeaten + M + '</li>' +
-    '<li><span class="muted">' + crL('Chuỗi thua dài nhất', 'Longest losing streak') + ':</span> ' + b.lose + M + '</li>' +
+    sLine('win', crL('Chuỗi thắng dài nhất', 'Longest winning streak')) +
+    sLine('unbeaten', crL('Chuỗi bất bại dài nhất', 'Longest unbeaten run')) +
+    sLine('lose', crL('Chuỗi thua dài nhất', 'Longest losing streak')) +
     crMatchLine(crL('Thắng đậm nhất', 'Biggest win'), tc.biggestWin) + crMatchLine(crL('Thua đậm nhất', 'Heaviest defeat'), tc.worstLoss) + '</ul>');
   return html;
 }
@@ -1253,7 +1279,7 @@ function crRecordsHtml(cd, only){
   }
   function card(r){
     var it = r.items, top = it[0];
-    var title = String(r.title).replace(/\s*\((≥[^)]*)\)\s*$/, '<small>$1</small>');
+    var title = String(r.title).replace(/\s*\((≥[^)]*)\)\s*$/, '<small>$1</small>') + (r.tag ? '<small>' + escapeHtml(r.tag) + '</small>' : '');
     var body = top ? '<div class="rec-top"><span class="rec-rank r1">1</span><div class="rec-who">' + who(top) + sub(top) + '</div><div class="rec-val">' + crRecVal(top.value) + '</div></div>' +
       (it.length > 1 ? '<ol class="rec-list">' + it.slice(1).map(function(x, i){
         return '<li><span class="rec-rank r' + (i + 2) + '">' + (i + 2) + '</span><div class="rec-who">' + who(x) + sub(x) + '</div><span class="rec-val">' + crRecVal(x.value) + '</span></li>';
