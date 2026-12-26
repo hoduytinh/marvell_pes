@@ -23273,7 +23273,10 @@
             "at": 1798021123742,
             "by": "admin"
           },
-          "thread": "https://marvell.enterprise.slack.com/archives/C043G83NM7D/p1798021123631909?thread_ts=1798021123.631909&cid=C043G83NM7D"
+          "thread": "https://marvell.enterprise.slack.com/archives/C043G83NM7D/p1798021123631909?thread_ts=1798021123.631909&cid=C043G83NM7D",
+          "sent": {
+            "normal": "2026-12-23|2026-12-26"
+          }
         },
         "V16": {
           "img": {
@@ -29767,7 +29770,7 @@
     },
     "md": 10,
     "on": true,
-    "last": "2026-12-23",
+    "last": "2026-12-26",
     "post": {
       "lang": "en",
       "theme": "white"
