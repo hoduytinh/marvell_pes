@@ -27322,7 +27322,7 @@
         "on": false
       },
       "autoPost": {
-        "on": false,
+        "on": true,
         "every": 7,
         "per": 2,
         "time": "09:00",
