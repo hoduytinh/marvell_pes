@@ -24226,6 +24226,14 @@
           "by": "admin",
           "sb": "user",
           "st": 1798008442261
+        },
+        "knockout-0-7": {
+          "hg": 2,
+          "ag": 0,
+          "at": 1798440931695,
+          "by": "admin",
+          "sb": "user",
+          "st": 1798438868442
         }
       },
       "rounds": [
@@ -27027,10 +27035,7 @@
                 "fromRound": 0,
                 "matchId": 6
               },
-              "away": {
-                "fromRound": 0,
-                "matchId": 7
-              }
+              "away": 16
             }
           ],
           [
