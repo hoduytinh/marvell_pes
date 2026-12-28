@@ -225,6 +225,8 @@ function apGroups(ms){
 // season.remind[round].img = {u: raw.githubusercontent URL ?v=<export time>, h: apImgHash, at (ms)}.
 // The image is current while its hash (fixtures, team / season names, language) matches; otherwise ⚠️ and the
 // round is posted as text until the next export (which only redraws missing / outdated rounds).
+// A post (📮 by hand with an admin PAT, or the 🤖 bot via apImgBotDraw in headless Chrome) of a round without a current
+// image draws + commits it first (knock-out rounds only get their teams after the previous round → never exported early).
 var AP_IMG_V = 2, AP_IMG_DIR = 'Round_data', AP_IMG_FONT = '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
 var apImgBusy = '', apImgCache = {};
 function apImgHash(x){
@@ -243,8 +245,9 @@ function apSlug(v){
     .replace(/^-+|-+$/g, '').toLowerCase().slice(0, 50) || 'x';
 }
 function apImgPath(x){
-  var sys = typeof PES_SYSTEM_ID === 'string' && typeof DEFAULT_SYSTEM_ID === 'string' && PES_SYSTEM_ID !== DEFAULT_SYSTEM_ID ? apSlug(PES_SYSTEM_ID) + '/' : '';
-  return AP_IMG_DIR + '/' + sys + apSlug(x.s.name || x.sid) + '_' + apSlug(x.sid) + '/' + (x.idx < 9 ? '0' : '') + (x.idx + 1) + '_' + apSlug(x.round) + '.png';
+  var sys = typeof PES_SYSTEM_ID === 'string' && PES_SYSTEM_ID !== (typeof DEFAULT_SYSTEM_ID === 'string' ? DEFAULT_SYSTEM_ID : 'pes') ? apSlug(PES_SYSTEM_ID) + '/' : '';
+  var i = x.idx != null ? x.idx : arRounds(x.sid).map(function(r){ return r.round; }).indexOf(x.round);
+  return AP_IMG_DIR + '/' + sys + apSlug(x.s.name || x.sid) + '_' + apSlug(x.sid) + '/' + (i < 9 ? '0' : '') + (i + 1) + '_' + apSlug(x.round) + '.png';
 }
 // Image (from a data: URL → the canvas is never tainted) or null (none / not loadable within 8 s).
 function apImgLoad(src){
@@ -374,6 +377,7 @@ function apImgProg(txt){
 }
 // GitHub REST call (admin PAT) → JSON; error.status = HTTP status.
 function apGh(path, pat, method, body){
+  if(method && method !== 'GET' && typeof pesIsLocalRun === 'function' && pesIsLocalRun()) return pesLocalRunError();
   return fetch('https://api.github.com/repos/' + CLOUD_CONFIG.owner + '/' + CLOUD_CONFIG.repo + path, {
     method: method || 'GET', cache: 'no-store', body: body ? JSON.stringify(body) : undefined,
     headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + pat, 'Content-Type': 'application/json' }
@@ -490,13 +494,13 @@ function apImgPickClick(e){
     if(todo.length) apImgRun(todo, d._th);
   }
 }
-// Draws the rounds todo (colour th) → ONE commit → links saved in season.remind[round].img.
+// Draws the rounds todo (colour th) → ONE commit → links saved in season.remind[round].img. → Promise<true | false>.
 function apImgRun(todo, th){
-  if(apImgBusy) return;
-  var files = [], i = 0, ver = Date.now().toString(36), pat = CloudSync.pat;
+  if(apImgBusy) return Promise.resolve(false);
+  var files = [], i = 0, ver = Date.now().toString(36), pat = CloudSync.pat, done = false;
   apImgBusy = '⏳';
   arRender();
-  todo.reduce(function(p, x){
+  return todo.reduce(function(p, x){
     return p.then(function(){
       apImgProg('🎨 ' + arL('Vẽ hình ', 'Drawing ') + (++i) + '/' + todo.length + '…');
       return apImgBuild(x).then(function(cv){
@@ -515,11 +519,29 @@ function apImgRun(todo, th){
       r.img = { u: ghRawFileUrl(f.path) + '?v=' + ver, h: f.h, at: at, t: th };
     });
     saveAll();
+    done = true;
     toast('🖼️ ' + arL('Đã export hình ', 'Exported the images of ') + files.length + arL(' vòng', ' round(s)'));
   }).catch(function(e){
     console.error('Round images: export failed', e);
     alert(arL('Export hình lỗi: ', 'Image export failed: ') + (e && e.message || e));
-  }).then(function(){ apImgBusy = ''; arRender(); });
+  }).then(function(){ apImgBusy = ''; arRender(); return done; });
+}
+// apImgOk tried up to n times, 5 s apart (a just-committed image can take a few seconds to be served).
+function apImgWait(url, n){
+  return apImgOk(url).then(function(ok){
+    return ok || n <= 1 ? ok : new Promise(function(res){ setTimeout(res, 5000); }).then(function(){ return apImgWait(url, n - 1); });
+  });
+}
+// 🤖 Bot entry (headless Chrome page of .github/scripts/auto-remind.js): draws round rd of season sid with the data st
+// → {path, h, t, b64 (PNG)} or null (no such round / no match).
+function apImgBotDraw(st, sys, sid, rd){
+  state = st;
+  if(sys) PES_SYSTEM_ID = sys;
+  var x = (state.seasons[sid] ? arRounds(sid) : []).filter(function(r){ return r.round === rd; })[0];
+  if(!x || !x.list || !x.list.length) return Promise.resolve(null);
+  return apImgBuild(x).then(function(cv){
+    return { path: apImgPath(x), h: apImgHash(x), t: apImgTheme(), b64: cv.toDataURL('image/png').split(',')[1] };
+  });
 }
 // true when the image URL loads within 10 s (checked before a post by hand: Slack rejects a post with a broken image).
 function apImgOk(url){
@@ -641,13 +663,20 @@ function apPostNow(x){
   var hook = arDec(arCfg().hook);
   if(!hook){ alert(arL('Chưa có Slack webhook (tab ⚙️ Setting).', 'No Slack webhook (⚙️ Setting tab).')); return; }
   var today = arToday(), date = apWorkday(x.date && x.date <= today ? x.date : today), m = apMsg(x, date);
+  // "Hình ảnh" mode without a current image: drawn + committed first (admin with GitHub write access).
+  var draw = apCfg(x.s).fmt === 'img' && apImgState(x) !== 'ok' && x.list && x.list.length && apImgAdmin() &&
+    typeof CloudSync !== 'undefined' && CloudSync.canPush() && !!CloudSync.pat;
   if(!confirm(arL('Post vòng này lên Slack ngay (tin mới trong kênh của webhook, tag @channel)?', 'Post this round to Slack now (new message in the webhook\'s channel, tags @channel)?') + '\n\n' +
+    (draw ? '🖼️ ' + arL('Vòng chưa có hình (hoặc hình cũ) → vẽ + export hình trước khi post.', 'No current image → it is drawn + exported before the post.') + '\n\n' : '') +
     m.preview + '\n\n→ ' +
     arL('Ngày thi đấu = ', 'Match day = ') + arFmtDate(date) + (apWeekend(today) ? arL(' (cuối tuần → thứ 2)', ' (weekend → Monday)') : '') + '. ' +
     arL('Sau đó: Slack → tin nhắn → ⋮ → Copy link → dán vào "Link thread Slack" của vòng (tab 🔔 Remind).',
       'Then: Slack → the message → ⋮ → Copy link → paste it as the round\'s "Slack thread link" (🔔 Remind tab).'))) return;
   // Image post: Slack rejects the whole message when it cannot fetch the image → checked first, else the text post.
-  (m.alt ? apImgOk(m.img) : Promise.resolve(true)).then(function(ok){
+  (draw ? apImgRun([x], apImgTheme()) : Promise.resolve(false)).then(function(drawn){
+    if(drawn) m = apMsg(x, date);
+    return m.alt ? apImgWait(m.img, drawn ? 6 : 1) : true;
+  }).then(function(ok){
     if(!ok) toast('⚠️ ' + arL('Không tải được hình → post dạng Text', 'Image not reachable → posted as text'));
     var mm = ok ? m : m.alt;
     return arPost(hook, mm.text, null, mm.blocks);

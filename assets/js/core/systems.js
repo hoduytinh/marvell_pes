@@ -99,12 +99,21 @@ function ghGetSha(path, pat){
     });
 }
 
+// Page opened from file:// or a local server: never write to the repo.
+function pesIsLocalRun(){
+  var l = window.location;
+  if(l.protocol === 'file:') return true;
+  return /^(localhost|127(\.\d+){3}|\[::1\]|0\.0\.0\.0)$/i.test(l.hostname) || /\.localhost$/i.test(l.hostname);
+}
+function pesLocalRunError(){ return Promise.reject(new Error('Đang chạy local: không ghi lên GitHub')); }
+
 // Create or overwrite a repo file.
 function ghWriteText(path, text, message, pat){
   return ghWriteBase64(path, btoa(unescape(encodeURIComponent(text))), message, pat);
 }
 // Same with base64 content (binary files such as images).
 function ghWriteBase64(path, b64, message, pat){
+  if(pesIsLocalRun()) return pesLocalRunError();
   return ghGetSha(path, pat).then(function(sha){
     var body = { message: message, content: b64, branch: CLOUD_CONFIG.branch };
     if(sha) body.sha = sha;
@@ -120,6 +129,7 @@ function ghWriteBase64(path, b64, message, pat){
 }
 // Delete a repo file (no-op if it does not exist).
 function ghDeleteFile(path, message, pat){
+  if(pesIsLocalRun()) return pesLocalRunError();
   return ghGetSha(path, pat).then(function(sha){
     if(!sha) return false;
     return fetch(ghContentsUrl(path), {

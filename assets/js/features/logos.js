@@ -199,7 +199,7 @@
       // PUT file to repo. opts: { folder, baseName, message }
       uploadBlob: function(blob, opts) {
         var self = this;
-        if(typeof CloudSync === 'undefined' || !CloudSync.pat) {
+        if(typeof CloudSync === 'undefined' || !CloudSync.pat || pesIsLocalRun()) {
           // No PAT — fall back to data URL so the UI still works on this
           // device; warn the admin.
           return self.readBase64(blob).then(function(b64) {

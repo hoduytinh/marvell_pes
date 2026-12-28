@@ -158,6 +158,7 @@
 
       // A PAT unlocked by login may only push for systems the user can edit.
       canPush: function() {
+        if(pesIsLocalRun()) return false;
         if(!this.pat || !this.enabled) return false;
         if(this.patFromSession && !canWriteCloud()) return false;
         return true;
@@ -203,6 +204,12 @@
         if(!el) return;
         // Header bar is icon-only: show the leading emoji, the full label goes into the tooltip.
         var icon = function(t){ return String(t).split(' ')[0]; };
+        if(pesIsLocalRun()) {
+          el.textContent = icon('🏠 Chạy local');
+          el.style.color = '#f59e0b';
+          el.title = 'Đang chạy web ở local: chỉ đọc data từ cloud, không đồng bộ lên server';
+          return;
+        }
         if(!this.enabled) {
           el.textContent = icon('⏸️ Sync tắt');
           el.style.color = 'var(--muted)';
@@ -448,7 +455,12 @@
         var remoteObj = JSON.parse(remote.text);
         var base;
         try { base = this.baseText ? JSON.parse(this.baseText) : undefined; } catch(_) { base = undefined; }
-        var merged = cloudMerge3(base, local, remoteObj);
+        // No base (cloud load failed, data came from an old localStorage copy):
+        // local changes can't be told apart from stale values -> the cloud wins.
+        var merged = base === undefined ? remoteObj : cloudMerge3(base, local, remoteObj);
+        if(base === undefined && !cloudJsonEqual(merged, local) && typeof toast === 'function') {
+          toast('⚠️ Dữ liệu trên máy cũ hơn cloud - đã lấy bản trên cloud');
+        }
         this.sha = remote.sha;
         this.baseText = remote.text;
         this.lastSyncedHash = this.hash(remote.text);

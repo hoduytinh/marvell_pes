@@ -146,7 +146,13 @@ async function postRound(ctx, sid, rd, by, o){
   if(!x) throw new Error('round not found');
   if(x.posted) throw new Error('already posted');
   const today = ctx.arToday(), date = x.plan === today ? today : ctx.apWorkday(x.date && x.date <= today ? x.date : today);
-  const m = ctx.apMsg(x, date), label = (x.s.name || sid) + ' · ' + rd;
+  const label = (x.s.name || sid) + ' · ' + rd;
+  let m = ctx.apMsg(x, date), imgOps = [];
+  // "Hình ảnh" mode without a current image (never exported / teams changed): drawn + committed first.
+  if(ctx.apCfg(x.s).fmt === 'img' && !m.alt && x.list && x.list.length){
+    try { imgOps = await roundImage(ctx, x, label, o); } catch(e){ o.log('⚠️ ' + label + ': image not drawn (' + e.message + ') → text'); }
+    if(imgOps.length){ applyOps(ctx.state, imgOps); m = ctx.apMsg(x, date); }
+  }
   if(o.dry){ o.log('(dry) 📮 ' + label + '\n' + m.preview); return []; }
   const hook = ctx.arDec(ctx.arCfg().hook);
   if(!hook) throw new Error('no Slack webhook');
@@ -156,10 +162,36 @@ async function postRound(ctx, sid, rd, by, o){
     o.log('⚠️ ' + label + ': image post failed (' + e.message + ') → text');
     return slackPost(hook, m.alt.text, null, m.alt.blocks);
   });
-  const base = ['seasons', sid, 'remind', rd], ops = [{ p: base.concat('post'), v: { at: Date.now(), by: by } }];
+  const base = ['seasons', sid, 'remind', rd], ops = imgOps.concat([{ p: base.concat('post'), v: { at: Date.now(), by: by } }]);
   if(date !== x.date) ops.push({ p: base.concat('date'), v: date });
-  o.log('📮 posted ' + label + ' (match day ' + date + ')');
+  o.log('📮 posted ' + label + (m.alt ? ' (image)' : '') + ' (match day ' + date + ')');
   return ops;
+}
+
+// 🖼️ Draws round x in headless Chrome (apImgBotDraw, same file as the admin "Export hình") → commits the PNG (overwrites
+// an outdated one) → ops [season.remind[round].img]; [] in a dry run. Throws on failure (the round is then posted as text).
+async function roundImage(ctx, x, label, o){
+  const I = await chromeRun(ctx.state, 'apImgBotDraw', [ctx.PES_SYSTEM_ID, x.sid, x.round], 120000);
+  if(!I || !I.b64) throw new Error('round not drawn');
+  o.log((o.dry ? '(dry) ' : '') + '🖼️ ' + label + ': ' + I.path + ', ' + Math.round(I.b64.length * 0.75 / 1024) + ' KB');
+  if(o.dry) return [];
+  const p = '/contents/' + I.path.split('/').map(encodeURIComponent).join('/');
+  const cur = await gh(p + '?ref=' + encodeURIComponent(BRANCH), 'application/vnd.github.object');
+  if(!cur.ok && cur.status !== 404) throw new Error('GET image: HTTP ' + cur.status);
+  const sha = cur.ok ? (await cur.json()).sha : undefined;
+  const r = await gh(p, 'application/vnd.github+json', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: '🖼️ Round image: ' + label, content: I.b64, sha: sha, branch: BRANCH })
+  });
+  if(!r.ok) throw new Error('image commit: HTTP ' + r.status + ' ' + (await r.text()).slice(0, 160));
+  const url = 'https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + I.path + '?v=' + Date.now().toString(36);
+  let ok = false;
+  for(let i = 0; i < 8 && !ok; i++){
+    if(i) await new Promise(res => setTimeout(res, 5000));
+    ok = await fetch(url, { method: 'HEAD' }).then(z => z.ok, () => false);
+  }
+  if(!ok) o.log('⚠️ ' + label + ': image not reachable yet (Slack may reject it → text)');
+  return [{ p: ['seasons', x.sid, 'remind', x.round, 'img'], v: { u: url, h: I.h, at: Date.now(), t: I.t } }];
 }
 
 // 1. 📮 Auto round posts.
@@ -287,9 +319,12 @@ async function autoNews(ctx, st, out, o){
   if(changed) addOps(st, out, [{ p: ['autoRemind', 'newsLog'], v: nlog }]);
 }
 
-// 🗞️ Draws the Weekly edition in headless Chrome (canvas + web fonts need a real browser): a local server serves the
-// repo (app files, logos) + a page loading the app; the page runs awBotRun(state, sys, now) → {rec, lines, title, b64, w, h}.
-async function weeklyRender(sys, st, now){
+// 🗞️ Draws the Weekly edition → {rec, lines, title, b64, w, h}.
+function weeklyRender(sys, st, now){ return chromeRun(st, 'awBotRun', [sys, now], 240000); }
+
+// Runs page function fn(state, ...args) in headless Chrome (canvas + web fonts need a real browser): a local server serves
+// the repo (app files, logos) + a page loading the app → the function's (promise) value.
+async function chromeRun(st, fn, args, ms){
   const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
   const root = path.resolve(__dirname, '..', '..');
   const MIME = { '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
@@ -364,13 +399,13 @@ async function weeklyRender(sys, st, now){
     ]).then(r => { if(r.exceptionDetails) throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text); return r.result.value; });
     await send('Page.navigate', { url: 'http://127.0.0.1:' + port + '/' }, sessionId);
     for(let i = 0; ; i++){
-      const ok = await ev('typeof awBotRun === "function" && document.readyState === "complete"', 5000).catch(() => false);
+      const ok = await ev('typeof ' + fn + ' === "function" && document.readyState === "complete"', 5000).catch(() => false);
       if(ok) break;
       if(i > 60) throw new Error('app did not load');
       await new Promise(r => setTimeout(r, 500));
     }
-    return await ev('fetch("/__state.json").then(function(r){ return r.json(); }).then(function(st){ return awBotRun(st, ' +
-      JSON.stringify(sys) + ', ' + now + '); })', 240000);
+    return await ev('fetch("/__state.json").then(function(r){ return r.json(); }).then(function(st){ return ' + fn +
+      '.apply(null, [st].concat(' + JSON.stringify(args) + ')); })', ms);
   } finally {
     try { ws && ws.close(); } catch(e){}
     ch.kill('SIGKILL');
