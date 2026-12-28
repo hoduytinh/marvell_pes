@@ -689,15 +689,18 @@ function apPostNow(x){
   }, function(e){ toast('⚠️ ' + (e && e.message || e)); });
 }
 
-// ↩️ Removes the "posted" mark (+ the match day set by the post). A webhook cannot delete the Slack message.
+// ↩️ Removes the "posted" mark + the thread link (a round with a thread link counts as posted → 📮 stays locked)
+// (+ the match day set by the post). A webhook cannot delete the Slack message.
 function apDelete(x){
   var p = x.post;
-  if(!p) return;
-  var again = apCfg(x.s).on && !x.ts ? '\n\n' + arL('Auto post đang BẬT → vòng này sẽ được lên lịch post lại tự động.', 'Auto post is ON → this round will be scheduled to be posted again.') : '';
+  if(!x.posted) return;
+  var again = apCfg(x.s).on ? '\n\n' + arL('Auto post đang BẬT → vòng này sẽ được lên lịch post lại tự động.', 'Auto post is ON → this round will be scheduled to be posted again.') : '';
   if(!confirm(arL('Bỏ đánh dấu "đã post" của ', 'Remove the "posted" mark of ') + (x.s.name || x.sid) + ' · ' + x.round + '?\n\n' +
+    (x.ts ? arL('Link thread Slack của vòng cũng bị bỏ (dán link của tin mới sau khi post lại).', 'The round\'s Slack thread link is cleared too (paste the new message\'s link after posting again).') + '\n' : '') +
     arL('Tin trên Slack KHÔNG bị xoá (webhook không xoá được) — hãy xoá tay trên Slack nếu cần.', 'The Slack message is NOT deleted (a webhook cannot) — delete it in Slack if needed.') + again)) return;
-  if(p.at && x.date === apVnDay(p.at)) arSetRound(x.s, x.round, 'date', '');
-  arSetRound(x.s, x.round, 'post', null);
+  if(p && p.at && x.date === apVnDay(p.at)) arSetRound(x.s, x.round, 'date', '');
+  if(p) arSetRound(x.s, x.round, 'post', null);
+  if(x.ts) arSetRound(x.s, x.round, 'thread', '');
   try { if(typeof refreshSeasonUI === 'function') refreshSeasonUI(); } catch(e){ console.error(e); }
   arRender();
 }
@@ -790,7 +793,7 @@ function apPostSeasonHtml(sid){
         '<td class="ar-act">' + (ed != null ? apBtns(true, ra, 'rd')
           : apBtns(false, ra, 'rd') +
             '<button type="button" class="ghost" data-ap-post' + ra + (x.posted ? ' disabled' : '') + arTip('Post vòng này lên Slack ngay', 'Post this round to Slack now') + '>📮</button>' +
-            '<button type="button" class="ghost" data-ap-del' + ra + (x.post ? '' : ' disabled') + arTip('Bỏ đánh dấu "đã post" (tin trên Slack giữ nguyên)', 'Remove the "posted" mark (the Slack message stays)') + '>↩️</button>' +
+            '<button type="button" class="ghost" data-ap-del' + ra + (x.posted ? '' : ' disabled') + arTip('Bỏ đánh dấu "đã post" + link thread (tin trên Slack giữ nguyên) → post lại được', 'Remove the "posted" mark + thread link (the Slack message stays) → can be posted again') + '>↩️</button>' +
             (x.ts ? '<button type="button" class="ghost" data-ap-sdel' + ra + arTip('Xoá tin của vòng trên Slack (cần Slack token ở tab ⚙️ Setting) + bỏ link thread & đánh dấu "đã post"',
               'Delete the round\'s Slack message (needs the Slack token in the ⚙️ Setting tab) + clear the thread link & "posted" mark') + '>🗑️</button>' : '')) + '</td></tr>';
     }).join('') + '</tbody></table></div></details>';
@@ -1174,7 +1177,7 @@ function apClick(e){
   if(t.closest('[data-ap-imgexp]')){ apImgExport(); return true; }
   if(t.closest('[data-ap-img]')){ apImgShow(apFind(sid, rd)); return true; }
   if(t.closest('[data-ap-post]')){ var xp = apFind(sid, rd); if(xp && !xp.posted) apPostNow(xp); return true; }
-  if(t.closest('[data-ap-del]')){ var xd = apFind(sid, rd); if(xd && xd.post) apDelete(xd); return true; }
+  if(t.closest('[data-ap-del]')){ var xd = apFind(sid, rd); if(xd && xd.posted) apDelete(xd); return true; }
   if(t.closest('[data-ap-sdel]')){ var xs = apFind(sid, rd); if(xs && xs.ts) apSlackDel(xs); return true; }
   return false;
 }
