@@ -34723,14 +34723,14 @@
   },
   "cardProfiles": {
     "Tĩnh Tèo": {
-      "style": "toty",
+      "style": "arena",
       "tier": "",
-      "zoom": 1,
-      "x": 5,
-      "y": 12,
-      "t": 1795519463197,
-      "img": "photos/cards/Tinh-Teo-mwulxgme.png",
-      "label": ""
+      "label": "",
+      "zoom": 0.99,
+      "x": 3,
+      "y": -3,
+      "t": 1798474523994,
+      "img": "photos/cards/Tinh-Teo-mx9aeb26.png"
     },
     "Phát Cool": {
       "style": "toty",
