@@ -135,6 +135,83 @@
       return (state.logoMasterList || []).filter(isSeasonLogoEntry);
     }
 
+    // Default logo per player (Team Master List): state.teamLogoMap {lowercased name: logo path}.
+    // Filled into s.teamLogos[i] when that team is picked in Team setup; can still be changed per season.
+    function teamLogoKey(name) { return String(name || '').trim().toLowerCase(); }
+    function teamLogoOf(name) { return ((typeof state !== 'undefined' && state && state.teamLogoMap) || {})[teamLogoKey(name)] || ''; }
+    function setTeamLogo(name, logo) {
+      var k = teamLogoKey(name);
+      if(!k) return;
+      if(!state.teamLogoMap || typeof state.teamLogoMap !== 'object') state.teamLogoMap = {};
+      if(logo && logo !== DEFAULT_TEAM_LOGO) state.teamLogoMap[k] = logo; else delete state.teamLogoMap[k];
+      if(!Object.keys(state.teamLogoMap).length) delete state.teamLogoMap;
+    }
+
+    // Team logo picker (Logo List, team group). onPick(data, name); "Reset" → onPick(DEFAULT_TEAM_LOGO, '').
+    function openTeamLogoPicker(title, onPick, resetLabel) {
+      var teamLogoOptions = getTeamLogoOptions();
+      if(teamLogoOptions.length === 0) {
+        toast('Team Logo List is empty. Add logos to Logo List first.');
+        return;
+      }
+      var dlg = document.createElement('dialog');
+      dlg.style.cssText = 'width: 400px; max-width: 92vw; border: none; border-radius: 8px; padding: 20px; background: var(--card); color: var(--text);';
+      dlg.innerHTML =
+        '<h4 style="margin: 0 0 12px 0; color: var(--accent);">' + escapeHtml(title || 'Select Team Logo') + '</h4>' +
+        '<input type="text" class="logo-search" placeholder="🔍 Tìm theo tên..." style="width: 100%; box-sizing: border-box; padding: 8px 10px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text);" />' +
+        '<div class="logo-list" style="max-height: 250px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; background: var(--bg);">' +
+        teamLogoOptions.slice().sort(function(a, b) {
+          return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+        }).map(function(logo) {
+          return '<div class="logo-option" style="padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--border); color: var(--text); display: flex; align-items: center; gap: 10px;" data-logo-data="' + escapeHtml(logo.data) + '" data-logo-name="' + escapeHtml(logo.name) + '">' +
+            '<img src="' + escapeHtml(logo.data) + '" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px;" />' +
+            '<span>' + escapeHtml(logo.name) + '</span>' +
+          '</div>';
+        }).join('') +
+        '<div class="logo-empty" style="padding: 12px; text-align: center; color: var(--muted); display: none;">Không tìm thấy logo nào</div>' +
+        '</div>' +
+        '<div style="margin-top: 16px; display: flex; justify-content: space-between; align-items: center;">' +
+        '<button type="button" class="logo-reset-btn" style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer;">' + escapeHtml(resetLabel || '🔄 Reset về mặc định') + '</button>' +
+        '<button type="button" class="logo-cancel-btn" style="padding: 8px 16px; background: var(--muted); color: white; border: none; border-radius: 4px; cursor: pointer;">Cancel</button>' +
+        '</div>';
+
+      var logoOptions = dlg.querySelectorAll('.logo-option');
+      logoOptions.forEach(function(option) {
+        option.addEventListener('click', function() {
+          dlg.close();
+          onPick(this.getAttribute('data-logo-data'), this.getAttribute('data-logo-name'));
+        });
+        option.addEventListener('mouseenter', function() { this.style.backgroundColor = 'var(--hover)'; });
+        option.addEventListener('mouseleave', function() { this.style.backgroundColor = ''; });
+      });
+      dlg.querySelector('.logo-reset-btn').addEventListener('click', function() {
+        dlg.close();
+        onPick(DEFAULT_TEAM_LOGO, '');
+      });
+      dlg.querySelector('.logo-cancel-btn').addEventListener('click', function() { dlg.close(); });
+
+      // Live search: ignore case/diacritics.
+      var searchInput = dlg.querySelector('.logo-search');
+      var emptyMsg = dlg.querySelector('.logo-empty');
+      searchInput.addEventListener('input', function() {
+        var q = normalizeSearch(this.value);
+        var visibleCount = 0;
+        logoOptions.forEach(function(option) {
+          var match = normalizeSearch(option.getAttribute('data-logo-name')).indexOf(q) !== -1;
+          option.style.display = match ? '' : 'none';
+          if(match) visibleCount++;
+        });
+        emptyMsg.style.display = visibleCount === 0 ? 'block' : 'none';
+      });
+
+      dlg.addEventListener('close', function() {
+        if(document.body.contains(dlg)) document.body.removeChild(dlg);
+      });
+      document.body.appendChild(dlg);
+      if(typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', 'open');
+      setTimeout(function() { searchInput.focus(); }, 50);
+    }
+
     // =================== REPO UPLOADER (admin push images to repo) ===================
     // Uploads a binary image to logos/ or photos/ in the GitHub repo via the
     // Contents API. Requires CloudSync.pat. Returns Promise<relativePath>.

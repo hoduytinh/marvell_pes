@@ -465,6 +465,8 @@
     'Nội dung (có thể định dạng HTML):': 'Content (HTML formatting allowed):',
     'Không tìm thấy logo nào': 'No logos found',
     '🔄 Reset về mặc định': '🔄 Reset to default',
+    '🔄 Bỏ logo mặc định': '🔄 Clear default logo',
+    'Logo mặc định — tự điền khi chọn đội này trong Team setup (bấm để chọn từ Logo List)': 'Default logo — auto-filled when this team is picked in Team setup (click to choose from the Logo List)',
     'Upload mới...': 'Upload new...',
     'Chọn từ danh sách Season Logos hoặc upload file mới (sẽ được lưu vào': 'Choose from the Season Logos list or upload a new file (saved to',
     'với tiền tố': 'with the prefix',

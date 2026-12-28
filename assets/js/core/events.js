@@ -465,6 +465,8 @@
         nameDialog.querySelector('#nameCount').textContent=s.teamCount+' đội'; 
         var grid=nameDialog.querySelector('#nameGrid'); 
         grid.innerHTML=''; 
+        // Logo auto-filled from the Team Master List when a team is picked; applied on Save.
+        var autoLogos = {};
         
         s.teams.forEach(function(t,i){ 
           var idx=document.createElement('div'); 
@@ -624,6 +626,19 @@
           file.style.display='none'; 
           file.setAttribute('data-idx',i); 
           
+          var logoPreview = document.createElement('img');
+          logoPreview.style.cssText = 'width: 24px; height: 24px; object-fit: cover; border-radius: 4px; flex: none;';
+          function showLogo() { logoPreview.src = autoLogos[i] || s.teamLogos[i] || DEFAULT_TEAM_LOGO; }
+          // Manual pick/upload/reset: wins over the auto-filled logo.
+          function setLogo(v) { s.teamLogos[i] = v; delete autoLogos[i]; showLogo(); }
+          showLogo();
+          // Picking/typing a team from the Team Master List -> use its default logo.
+          input.addEventListener('input', function() {
+            var auto = teamLogoOf(input.value);
+            if(auto && auto !== s.teamLogos[i]) autoLogos[i] = auto; else delete autoLogos[i];
+            showLogo();
+          });
+          
           upBtn.addEventListener('click',function(){file.click()}); 
           file.addEventListener('change',function(e){ 
             var f=e.target.files&&e.target.files[0]; 
@@ -631,7 +646,7 @@
             var teamName = s.teams[i] || ('Team_' + (i + 1));
             RepoUploader.uploadFile(f, { folder: 'logos', baseName: teamName, message: 'chore: upload team logo ' + teamName })
               .then(function(path) {
-                s.teamLogos[i] = path;
+                setLogo(path);
                 saveAll();
                 toast('Đã tải logo cho '+(s.teams[i]||('Team '+(i+1))));
               })
@@ -648,95 +663,10 @@
           logoListBtn.style.cssText = 'padding: 2px 6px; min-width: 24px; margin-left: 4px;';
           logoListBtn.title = 'Select from Team Logo List';
           logoListBtn.addEventListener('click', function() {
-            var teamLogoOptions = getTeamLogoOptions();
-            if(teamLogoOptions.length === 0) {
-              toast('Team Logo List is empty. Add logos to Logo List first.');
-              return;
-            }
-            
-            // Create logo selection dialog
-            var selectLogoDialog = document.createElement('dialog');
-            selectLogoDialog.style.cssText = 'width: 400px; border: none; border-radius: 8px; padding: 20px; background: var(--card); color: var(--text);';
-            
-            selectLogoDialog.innerHTML = 
-              '<h4 style="margin: 0 0 12px 0; color: var(--accent);">Select Team Logo</h4>' +
-              '<input type="text" class="logo-search" placeholder="🔍 Tìm theo tên..." style="width: 100%; box-sizing: border-box; padding: 8px 10px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text);" />' +
-              '<div class="logo-list" style="max-height: 250px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; background: var(--bg);">' +
-              teamLogoOptions.slice().sort(function(a, b) {
-                return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
-              }).map(function(logo, idx) { 
-                return '<div class="logo-option" style="padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--border); color: var(--text); display: flex; align-items: center; gap: 10px;" data-logo-data="' + logo.data + '" data-logo-name="' + logo.name + '">' + 
-                  '<img src="' + logo.data + '" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px;" />' +
-                  '<span>' + logo.name + '</span>' +
-                '</div>'; 
-              }).join('') +
-              '<div class="logo-empty" style="padding: 12px; text-align: center; color: var(--muted); display: none;">Không tìm thấy logo nào</div>' +
-              '</div>' +
-              '<div style="margin-top: 16px; display: flex; justify-content: space-between; align-items: center;">' +
-              '<button type="button" class="logo-reset-btn" style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer;">🔄 Reset về mặc định</button>' +
-              '<button type="button" onclick="this.closest(\'dialog\').close()" style="padding: 8px 16px; background: var(--muted); color: white; border: none; border-radius: 4px; cursor: pointer;">Cancel</button>' +
-              '</div>';
-            
-            // Add click events for logo options
-            var logoOptions = selectLogoDialog.querySelectorAll('.logo-option');
-            logoOptions.forEach(function(option) {
-              option.addEventListener('click', function() {
-                var selectedLogoData = this.getAttribute('data-logo-data');
-                var selectedLogoName = this.getAttribute('data-logo-name');
-                s.teamLogos[i] = selectedLogoData;
-                toast('Selected logo "' + selectedLogoName + '" for ' + (s.teams[i] || ('Team ' + (i + 1))));
-                selectLogoDialog.close();
-                document.body.removeChild(selectLogoDialog);
-              });
-              
-              // Hover effect
-              option.addEventListener('mouseenter', function() {
-                this.style.backgroundColor = 'var(--hover)';
-              });
-              option.addEventListener('mouseleave', function() {
-                this.style.backgroundColor = '';
-              });
-            });
-            
-            // Reset to default logo
-            var resetBtn = selectLogoDialog.querySelector('.logo-reset-btn');
-            if(resetBtn) {
-              resetBtn.addEventListener('click', function() {
-                s.teamLogos[i] = DEFAULT_TEAM_LOGO;
-                saveAll();
-                toast('Reset logo to default for ' + (s.teams[i] || ('Team ' + (i + 1))));
-                selectLogoDialog.close();
-                document.body.removeChild(selectLogoDialog);
-              });
-            }
-            
-            // Live search filter: ignore case, strip diacritics, keep only
-            // alphanumeric characters before comparing.
-            var logoSearchInput = selectLogoDialog.querySelector('.logo-search');
-            var logoEmptyMsg = selectLogoDialog.querySelector('.logo-empty');
-            logoSearchInput.addEventListener('input', function() {
-              var q = normalizeSearch(this.value);
-              var visibleCount = 0;
-              logoOptions.forEach(function(option) {
-                var match = normalizeSearch(option.getAttribute('data-logo-name')).indexOf(q) !== -1;
-                option.style.display = match ? '' : 'none';
-                if(match) visibleCount++;
-              });
-              logoEmptyMsg.style.display = visibleCount === 0 ? 'block' : 'none';
-            });
-            
-            document.body.appendChild(selectLogoDialog);
-            if(typeof selectLogoDialog.showModal === 'function') { 
-              selectLogoDialog.showModal(); 
-            } else { 
-              selectLogoDialog.setAttribute('open', 'open'); 
-            }
-            setTimeout(function(){ logoSearchInput.focus(); }, 50);
-            
-            selectLogoDialog.addEventListener('close', function() {
-              if(document.body.contains(selectLogoDialog)) {
-                document.body.removeChild(selectLogoDialog);
-              }
+            openTeamLogoPicker('Select Team Logo', function(data, name) {
+              setLogo(data);
+              if(name) toast('Selected logo "' + name + '" for ' + (s.teams[i] || ('Team ' + (i + 1))));
+              else { saveAll(); toast('Reset logo to default for ' + (s.teams[i] || ('Team ' + (i + 1)))); }
             });
           });
           
@@ -747,12 +677,13 @@
           resetLogoBtn.style.cssText = 'padding: 2px 6px; min-width: 24px; margin-left: 4px;';
           resetLogoBtn.title = 'Reset to Default Logo';
           resetLogoBtn.addEventListener('click', function() {
-            s.teamLogos[i] = DEFAULT_TEAM_LOGO;
+            setLogo(DEFAULT_TEAM_LOGO);
             toast('Reset logo to default for ' + (s.teams[i] || ('Team ' + (i + 1))));
           });
           
           var logoContainer = document.createElement('div');
           logoContainer.style.cssText = 'display: flex; gap: 4px; align-items: center;';
+          logoContainer.appendChild(logoPreview);
           logoContainer.appendChild(upBtn);
           logoContainer.appendChild(logoListBtn);
           logoContainer.appendChild(resetLogoBtn);
@@ -787,6 +718,7 @@
               s.pairs[i]=(pa&&pb)?[pa,pb]:null;
             });
           }
+          Object.keys(autoLogos).forEach(function(i){ s.teamLogos[i]=autoLogos[i] });
           var colors=nameDialog.querySelectorAll('input[type="color"]'); 
           colors.forEach(function(inp){
             var i=Number(inp.getAttribute('data-idx')); 
@@ -926,6 +858,7 @@
               }).map(function(team, idx) { 
                 return '<div class="tml-item" data-name="' + String(team).replace(/"/g, '&quot;') + '" style="padding: 4px 0; border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: center;">' + 
                   '<span style="flex: 1;">' + (idx + 1) + '. ' + team + '</span>' + 
+                  '<img class="tml-logo" data-name="' + escapeHtml(team) + '" src="' + escapeHtml(teamLogoOf(team) || DEFAULT_TEAM_LOGO) + '" title="Logo mặc định — tự điền khi chọn đội này trong Team setup (bấm để chọn từ Logo List)" style="width: 26px; height: 26px; object-fit: cover; border-radius: 4px; cursor: pointer;' + (teamLogoOf(team) ? '' : ' opacity: .35;') + '">' +
                   '<input type="text" class="tml-slack no-i18n" data-name="' + escapeHtml(team) + '" value="' + escapeHtml(slackIdOf(team)) + '" placeholder="Slack ID (U…)" title="Slack member ID → Auto Remind tag &lt;@ID&gt; (Slack: Profile → ⋮ → Copy member ID)" spellcheck="false" style="width: 130px; padding: 3px 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 12px;">' +
                   '<button type="button" onclick="removeTeam(' + teamList.indexOf(team) + ')" style="padding: 2px 8px; background: #e74c3c; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 12px;">Delete</button>' +
                 '</div>'; 
@@ -982,6 +915,19 @@
         });
         teamDialog.addEventListener('close', function() {
           [].forEach.call(teamDialog.querySelectorAll('.tml-slack'), function(inp) { if(inp._slackT) saveSlackInput(inp); });
+        });
+        // Default logo per team (state.teamLogoMap) -> auto-filled in Team setup.
+        teamDialog.addEventListener('click', function(e) {
+          var img = e.target;
+          if(!img || !img.classList || !img.classList.contains('tml-logo')) return;
+          var name = img.getAttribute('data-name');
+          openTeamLogoPicker('Logo mặc định: ' + name, function(data) {
+            setTeamLogo(name, data);
+            saveAll();
+            var logo = teamLogoOf(name);
+            img.src = logo || DEFAULT_TEAM_LOGO;
+            img.style.opacity = logo ? '' : '.35';
+          }, '🔄 Bỏ logo mặc định');
         });
         if(typeof CloudSync !== 'undefined' && !CloudSync.canPush()) {
           var warn = document.createElement('div');
@@ -1047,6 +993,7 @@
           if (confirm('Are you sure you want to delete "' + teamName + '" from the Team Master List?\n\nThis action cannot be undone.')) {
             state.teamMasterList.splice(index, 1);
             setSlackId(teamName, '');
+            setTeamLogo(teamName, '');
             saveAll();
             teamDialog.close();
             document.body.removeChild(teamDialog);
