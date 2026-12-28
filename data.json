@@ -22161,8 +22161,8 @@
         "14-5": {
           "hg": 1,
           "ag": 1,
-          "at": 1798439440944,
-          "by": "🤖 bot",
+          "at": 1798444385880,
+          "by": "admin",
           "sb": "user",
           "st": 1798438855346
         }
@@ -24230,7 +24230,7 @@
         "knockout-0-7": {
           "hg": 2,
           "ag": 0,
-          "at": 1798440931695,
+          "at": 1798444385632,
           "by": "admin",
           "sb": "user",
           "st": 1798438868442,
@@ -27341,6 +27341,7 @@
           }
         },
         "Vòng 1/8": {
+          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1798431837008099",
           "img": {
             "u": "https://raw.githubusercontent.com/hoduytinh/marvell_pes/main/Round_data/2026-champion-league_s87qc63r/07_vong-1-8.png?v=my6rvkgn",
             "h": "1slpm1z",
@@ -27351,8 +27352,7 @@
           "post": {
             "at": 1798431837559,
             "by": "admin"
-          },
-          "thread": "https://marvell-corporate.slack.com/archives/C043G83NM7D/p1798431837008099"
+          }
         }
       },
       "autoNews": {
