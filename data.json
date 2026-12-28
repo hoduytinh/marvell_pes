@@ -27335,7 +27335,7 @@
         "on": false
       },
       "autoPost": {
-        "on": true,
+        "on": false,
         "every": 7,
         "per": 1,
         "time": "09:00",
