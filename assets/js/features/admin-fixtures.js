@@ -42,6 +42,13 @@ function amWhenHtml(r){
   return '<span class="am-when no-i18n" title="' + escapeHtml(tip) + '">🕒 ' + escapeHtml(at) + (who ? ' · ' + escapeHtml(who) : '') + '</span>';
 }
 
+// Knock-out series (Bo3/Bo5): per-game scores + 🎮 editor (features/ko-games.js) under the row.
+function amKoLine(sid, s, m, x){
+  if(typeof kgIsKoKey !== 'function' || !kgIsKoKey(m.key) || m.res && (m.res.hg < 0 || m.res.ag < 0)) return '';
+  var html = kgLineInner(s, m.key, canScoreUser() && !(x && x.lock), sid);
+  return html ? '<div class="ko-games-line">' + html + '</div>' : '';
+}
+
 function amSeasonHtml(sid){
   var s = state.seasons[sid], all;
   try { all = collectSeasonMatches(s).filter(function(m){ return m.rest == null; }); }
@@ -96,7 +103,7 @@ function amSeasonHtml(sid){
           '<input type="number"' + mn + ' inputmode="numeric" class="am-in am-ag" value="' + va + '"' + dis + '>' +
           '<span class="am-team am-a no-i18n">' + escapeHtml(a) + '</span>' +
           '<span class="am-acts">' + (x && x.acts ? x.acts : '') + '<button type="button" class="am-open" data-am-open title="' + openTitle + '">↗</button></span>' +
-          amWhenHtml(m.res && s.results[m.key]) +
+          amWhenHtml(m.res && s.results[m.key]) + amKoLine(sid, s, m, x) +
           (x && x.line ? x.line : '') + '</div>';
       }).join('') + '</div>';
   }).join('');

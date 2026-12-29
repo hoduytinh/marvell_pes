@@ -40,31 +40,40 @@ function kgGamesText(games, names){
   }).join('<span class="kg-sep">·</span>');
 }
 
+// Content of the per-game line of a knock-out match: games played + 🎮 edit button ('' = nothing to show).
+// sid: season id for the 📝 Enter results page (admin-fixtures.js), omitted = active season view.
+function kgLineInner(s, key, canEdit, sid){
+  var games = kgValidGames(s.results[key]);
+  if(!games && !canEdit) return '';
+  var names = games ? kgTeams(s, key) : null, auto = !!games && games.some(function(g){ return g.auto; });
+  return (games ? '<span class="kg-list' + (auto ? ' kg-auto' : '') + '">' + kgGamesText(games, names) +
+      (auto ? ' <small class="muted" title="' + escapeHtml(kgL('Chưa có tỉ số từng trận: mỗi trận thắng tính 1-0, không tính vào tỉ lệ ghi bàn / sạch lưới', 'No per-game scores: each game won counts as 1-0, excluded from scoring / clean-sheet rates')) + '">(' + kgL('tự điền', 'auto') + ')</small>' : '') + '</span>' : '') +
+    (canEdit ? '<button type="button" class="ghost small kg-edit" data-kg-key="' + escapeHtml(key) + '"' + (sid ? ' data-kg-sid="' + escapeHtml(sid) + '"' : '') + ' title="' + escapeHtml(kgL('Nhập tỉ số từng trận (tối đa 5)', 'Enter per-game scores (max 5)')) + '">🎮 ' +
+      (games && !auto ? kgL('Sửa tỉ số từng trận', 'Edit game scores') : kgL('Tỉ số từng trận', 'Game scores')) + '</button>' : '');
+}
+
 // Adds the per-game line (and the edit button for admins) under every knock-out match of the list views.
 function kgDecorate(){
   var s = typeof activeSeason === 'function' ? activeSeason() : null;
   if(!s || !s.results) return;
-  var admin = typeof canEditScores === 'function' && canEditScores(), teamsCache = null;
+  var admin = typeof canEditScores === 'function' && canEditScores();
   document.querySelectorAll('main [data-key]').forEach(function(el){
     var key = el.getAttribute('data-key');
     if(!kgIsKoKey(key)) return;
-    var res = s.results[key], games = kgValidGames(res);
+    var games = kgValidGames(s.results[key]);
     var inp = el.querySelector('input.scoreH'), canEdit = admin && !!inp && !inp.disabled;
     var sig = (games ? JSON.stringify(games) : '') + '|' + (canEdit ? 1 : 0);
     var line = el.querySelector(':scope > .ko-games-line');
     if(el.getAttribute('data-kg-sig') === sig && (line || (!games && !canEdit))) return;
     el.setAttribute('data-kg-sig', sig);
-    if(!games && !canEdit){ if(line) line.remove(); return; }
+    var html = kgLineInner(s, key, canEdit);
+    if(!html){ if(line) line.remove(); return; }
     if(!line){
       line = document.createElement('div');
       line.className = 'ko-games-line';
       el.appendChild(line);
     }
-    var names = games ? kgTeams(s, key) : null, auto = !!games && games.some(function(g){ return g.auto; });
-    line.innerHTML = (games ? '<span class="kg-list' + (auto ? ' kg-auto' : '') + '">' + kgGamesText(games, names) +
-        (auto ? ' <small class="muted" title="' + escapeHtml(kgL('Chưa có tỉ số từng trận: mỗi trận thắng tính 1-0, không tính vào tỉ lệ ghi bàn / sạch lưới', 'No per-game scores: each game won counts as 1-0, excluded from scoring / clean-sheet rates')) + '">(' + kgL('tự điền', 'auto') + ')</small>' : '') + '</span>' : '') +
-      (canEdit ? '<button type="button" class="ghost small kg-edit" data-kg-key="' + escapeHtml(key) + '" title="' + escapeHtml(kgL('Nhập tỉ số từng trận (tối đa 5)', 'Enter per-game scores (max 5)')) + '">🎮 ' +
-        (games && !auto ? kgL('Sửa tỉ số từng trận', 'Edit game scores') : kgL('Tỉ số từng trận', 'Game scores')) + '</button>' : '');
+    line.innerHTML = html;
   });
 }
 
@@ -135,17 +144,24 @@ function kgPreview(){
       (rd.games.length && sr.h === sr.a ? ' <span class="kg-warn">' + kgL('(chưa có đội thắng — trận hòa cần chọn đội thắng luân lưu)', '(no winner yet — pick the penalty winner of drawn games)') + '</span>' : '');
 }
 
-function kgOpen(key){
-  var s = activeSeason();
+function kgSeason(){ return kgCur && kgCur.sid ? state.seasons[kgCur.sid] : activeSeason(); }
+
+function kgOpen(key, sid){
+  var s = sid ? state.seasons[sid] : activeSeason();
   if(!s) return;
-  if(!canEditScores()){ if(!authSession()) openAdminLogin(); else toast(kgL('Không có quyền nhập tỉ số', 'No permission to enter scores')); return; }
+  if(!canScoreUser() || seasonLocked(s)){ if(!authSession()) openAdminLogin(); else toast(kgL('Không có quyền nhập tỉ số', 'No permission to enter scores')); return; }
   var names = kgTeams(s, key);
   if(!names) return;
-  kgCur = { key: key, names: names };
+  kgCur = { key: key, names: names, sid: sid || '' };
   var games = kgValidGames(s.results[key]) || [], dlg = kgDialog(), e = escapeHtml;
   // Auto-filled 1-0 games are placeholders: start from empty rows so that saving never turns them into "real" scores.
   var auto = games.some(function(g){ return g.auto; });
   if(auto) games = [];
+  // No result yet: start from the games of a pending player submission (result-submit.js).
+  if(!games.length && sid && typeof rsPending === 'function'){
+    var sub = rsPending(sid, key);
+    games = (sub && rsGames(sub)) || [];
+  }
   var rows = '';
   for(var i = 0; i < KG_MAX; i++){
     var g = games[i] || {};
@@ -170,7 +186,7 @@ function kgOpen(key){
 }
 
 function kgClear(){
-  var s = activeSeason(), r = s && s.results[kgCur.key];
+  var s = kgSeason(), r = s && s.results[kgCur.key];
   if(r) delete r.games;
   saveAll();
   kgDialog().close();
@@ -178,6 +194,12 @@ function kgClear(){
 }
 
 function kgRefreshLine(key){
+  if(kgCur && kgCur.sid && typeof renderStatsPage === 'function' && document.body.classList.contains('page-stats')){
+    var y = window.scrollY;
+    renderStatsPage();
+    window.scrollTo(0, y);
+    return;
+  }
   document.querySelectorAll('main [data-key]').forEach(function(el){ if(el.getAttribute('data-key') === key) el.removeAttribute('data-kg-sig'); });
   kgDecorate();
 }
@@ -206,8 +228,9 @@ function kgSave(){
   if(!rd.games.length){ kgClear(); return; }
   var sr = kgSeries(rd.games);
   if(sr.h === sr.a){ alert(kgL('Loạt đấu loại trực tiếp phải có đội thắng (chọn đội thắng luân lưu cho trận hòa).', 'A knock-out series needs a winner (pick the penalty winner of drawn games).')); return; }
-  if(!kgCommitSeries(key, sr.h, sr.a)){ alert(kgL('Không cập nhật được tỉ số loạt đấu.', 'Could not update the series score.')); return; }
-  var s = activeSeason();
+  var done = kgCur.sid ? amCommit(kgCur.sid, key, sr.h, sr.a) : kgCommitSeries(key, sr.h, sr.a);
+  if(!done){ alert(kgL('Không cập nhật được tỉ số loạt đấu.', 'Could not update the series score.')); return; }
+  var s = kgSeason();
   s.results[key].games = rd.games;
   saveAll();
   kgDialog().close();
@@ -220,5 +243,5 @@ document.addEventListener('click', function(e){
   if(!b) return;
   e.preventDefault();
   e.stopPropagation();
-  kgOpen(b.getAttribute('data-kg-key'));
+  kgOpen(b.getAttribute('data-kg-key'), b.getAttribute('data-kg-sid') || '');
 }, true);
