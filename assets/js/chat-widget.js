@@ -120,6 +120,8 @@
 
   function isValidTeamName(name) {
     if(!name) return false;
+    // 👤 Guest chosen in the site's "who are you" picker (features/identity.js), while guests are allowed.
+    if(typeof window.pesWhoIsGuest === 'function' && window.pesWhoIsGuest(name)) return true;
     var all = getVisibleTeamNames(loadState());
     var lk = String(name).toLowerCase();
     return all.some(function(t){ return t.toLowerCase() === lk; });
@@ -499,9 +501,13 @@
     }
 
     function getName() {
+      // Name picked in the site's "who are you" dialog (features/identity.js) wins over the old chat-only key.
+      var who = typeof window.pesWhoName === 'function' ? window.pesWhoName() : '';
+      if(who) return who;
       try { return localStorage.getItem(NAME_KEY) || ''; } catch(e) { return ''; }
     }
     function setName(n) {
+      if(typeof window.pesWhoSet === 'function') { window.pesWhoSet(n, false); return; }
       try { localStorage.setItem(NAME_KEY, n); } catch(e) {}
     }
 
@@ -531,7 +537,10 @@
       convoEl.style.display = 'flex';
       whoEl.innerHTML = escapeHtml(name) + ' <span class="chat-change" id="chatChangeName">đổi tên</span>';
       var changeEl = document.getElementById('chatChangeName');
-      if(changeEl) changeEl.addEventListener('click', showGate);
+      if(changeEl) changeEl.addEventListener('click', function(){
+        if(typeof window.pesWhoOpen === 'function') window.pesWhoOpen({ change: true, done: function(){ showConvo(); } });
+        else showGate();
+      });
       if(!backendReady()) {
         noticeEl.textContent = '⚠️ Chưa cấu hình đồng bộ (Firebase). Tin nhắn chưa gửi/nhận được — xem hướng dẫn trong chat-widget.js.';
         sendBtnEl.disabled = true;

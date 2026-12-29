@@ -134,8 +134,22 @@ function rsFetch(){
 // extra (optional): { by, ff, rp, g } → sender label / Auto Remind forfeit marker / 🚩 report reason (report slot) /
 // knock-out per-game scores. Resolves { noGames: true } when Firebase rejected "g" (rules not updated) and only
 // the series score was stored.
+// Sender label "Name - account" (name picked in features/identity.js); just the account when no name.
+function rsByLabel(u){
+  var n = typeof pesWhoName === 'function' ? pesWhoName() : '';
+  u = String(u || '');
+  if(!n || !u || n.toLowerCase() === u.toLowerCase()) return u || n;
+  return n.slice(0, Math.max(1, 40 - u.length - 3)) + ' - ' + u;
+}
+// Account part of a sender label (old submissions hold the bare account).
+function rsAccountOf(by){
+  by = String(by || '');
+  var i = by.lastIndexOf(' - ');
+  return i >= 0 ? by.slice(i + 3) : by;
+}
+
 function rsSend(sid, key, hg, ag, extra){
-  var s = state.seasons[sid], a = authSession() || {}, rep = !!(extra && extra.rp), body = { hg: hg, ag: ag, by: (extra && extra.by) || a.u, ts: { '.sv': 'timestamp' } };
+  var s = state.seasons[sid], a = authSession() || {}, rep = !!(extra && extra.rp), body = { hg: hg, ag: ag, by: (extra && extra.by) || rsByLabel(a.u), ts: { '.sv': 'timestamp' } };
   var noGames = false;
   if(extra && extra.ff) body.ff = extra.ff;
   if(rep) body.rp = String(extra.rp).slice(0, 200);
@@ -192,7 +206,7 @@ function rsAutoSender(sub){
   if(sub && sub.ff) return sub.hg === PES_NP && sub.ag === PES_NP && /^\d{4}-\d\d-\d\d$/.test(String(sub.ff)) &&
     typeof arToday === 'function' && sub.ff < arToday(); // Auto Remind "Không thi đấu" = approved like a normal score
   if(!sub || typeof pesRegistry === 'undefined' || !pesRegistry) return false;
-  var u = (pesRegistry.users || []).filter(function(x){ return x.u === sub.by; })[0];
+  var acc = rsAccountOf(sub.by), u = (pesRegistry.users || []).filter(function(x){ return x.u === acc; })[0];
   return !!u && userPerms(u).indexOf('autosub') !== -1 && (u.role === 'admin' || (u.systems || []).indexOf(PES_SYSTEM_ID) !== -1);
 }
 function rsAutoRun(){

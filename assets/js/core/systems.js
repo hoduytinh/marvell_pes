@@ -186,6 +186,7 @@ function systemSeedState(id){
   seed.teamMasterList = [];
   seed.logoMasterList = [];
   delete seed.teoVisibleTeams;
+  delete seed.guestOn;
   seed.systemId = id;
   seed.schemaVersion = SCHEMA_VERSION;
   return seed;

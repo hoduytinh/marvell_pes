@@ -18,6 +18,8 @@
         initEvents();
         wireCloudConfigDialog();
         initSystems();
+        window.pesDataReady = true; // features/identity.js waits for the team list
+        try { document.dispatchEvent(new Event('pes-data-ready')); } catch(e) {}
 
         // Knock-out series filled with 1-0 games by migrateState → save once so the cloud keeps them
         if(koGamesFilled > 0 && typeof CloudSync !== 'undefined' && CloudSync.canPush()) { koGamesFilled = 0; saveAll(); }

@@ -78,6 +78,8 @@ header{position:sticky;top:0;z-index:10;background:var(--header-bg);backdrop-fil
 .header-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .visitor-stats{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 9px;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--muted);white-space:nowrap}
 .visitor-stats[hidden]{display:none}
+.visitor-stats.vs-click{cursor:pointer}
+.visitor-stats.vs-click:hover{color:var(--text);border-color:var(--accent,#22c55e)}
 .visitor-stats .vs-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 6px #22c55e}
 .container{max-width:1800px;margin:0 auto;padding:16px}
 .brand{display:flex;align-items:center;gap:12px}
@@ -2340,6 +2342,23 @@ input.lg-num{width:80px;text-align:center;padding:4px 4px}
 .lg-dialog-foot{margin-top:12px;text-align:right}
 /* Season meta dialogs (features/season-meta.js): rename year + title, stats scope */
 .sm-dialog{width:min(440px,94vw)}
+/* features/identity.js "who are you" picker + features/visitors.js admin details */
+.sm-dialog.who-dialog .who-help{margin:6px 0 12px;font-size:13px}
+.who-dialog .who-row{display:flex;gap:8px}
+.who-dialog .who-row select{flex:1;min-width:0}
+.who-dialog .who-or{text-align:center;margin:10px 0 8px;font-size:12px}
+.who-dialog .who-guest{width:100%}
+.who-dialog .who-err{color:#ef4444;font-size:12px;min-height:16px;margin-top:6px}
+.sm-dialog.vs-dialog{width:min(560px,94vw)}
+.vs-dialog .vs-sum{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 10px;font-size:13px}
+.vs-dialog .vs-warn{color:#f59e0b;font-size:13px}
+.vs-dialog .vs-table-wrap{max-height:55vh;overflow:auto;border:1px solid var(--border);border-radius:8px}
+.vs-dialog .vs-table{width:100%;border-collapse:collapse;font-size:13px}
+.vs-dialog .vs-table th,.vs-dialog .vs-table td{padding:6px 10px;border-bottom:1px solid var(--border);text-align:left}
+.vs-dialog .vs-table th{position:sticky;top:0;background:var(--panel)}
+.vs-dialog .vs-table td:last-child,.vs-dialog .vs-table th:last-child{text-align:right}
+.vs-dialog .vs-table tr.on td:first-child{font-weight:600}
+.vs-dialog .vs-guest{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:13px;cursor:pointer}
 /* Career path popup (career.js openCareerPath) */
 .sm-dialog.cp-dialog{width:min(1240px,96vw)}
 /* Head-to-head PesNews popup (season-news.js openH2HNews) */

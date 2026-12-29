@@ -27,7 +27,9 @@ const NP_KEY = /^(\d+-\d+|group-.+|cswiss-\d+-\d+)$/;
 const scoreOk = (v, key) => Number.isInteger(v) && ((v >= 0 && v <= 99) || (v === -1 && NP_KEY.test(key)));
 // Auto Remind "Không thi đấu" submission (auto-remind.js arForfeit): -1 : -1 with ff = a max day already past.
 const isForfeit = (x, day) => !!x && x.hg === -1 && x.ag === -1 && /^\d{4}-\d\d-\d\d$/.test(String(x.ff || '')) && x.ff < day;
-const autoOk = (x, users, day) => !!x && (isForfeit(x, day) || (!x.ff && users.has(x.by)));
+// Sender label is "Name - account" (features/identity.js) or the bare account (older submissions).
+const account = by => { by = String(by || ''); const i = by.lastIndexOf(' - '); return i >= 0 ? by.slice(i + 3) : by; };
+const autoOk = (x, users, day) => !!x && (isForfeit(x, day) || (!x.ff && users.has(account(x.by))));
 
 function threadTs(url){
   url = String(url || '').trim();
