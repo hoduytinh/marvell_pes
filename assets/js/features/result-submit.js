@@ -360,15 +360,17 @@ function rsPanelHtml(){
       var sub = m.res ? null : rsPending(sid, m.key), rp = rsReport(sid, m.key), t = rsTeams(s, m);
       var where = '<span class="rs-where"><b class="no-i18n">' + escapeHtml(s.name || sid) + '</b> · ' + escapeHtml(String(m.stage)) + '</span>';
       var go = '<button type="button" class="am-open" data-rs-goto data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(m.key) + '" title="' + escapeHtml(rsL('Mở trận này trong giải', 'Open this match in its season')) + '">↗</button>';
+      var noGTxt = ' <span class="kg-warn">⚠️ ' + rsL('không có tỉ số từng trận (luật Firebase thiếu "g"?)', 'no per-game scores (Firebase rules missing "g"?)') + '</span>';
       if(rp) reps.push({ ts: +rp.ts || 0, html: '<div class="rs-item rs-item-rep">' + where +
-        '<span class="rs-match"><span class="no-i18n">' + escapeHtml(t[0]) + '</span> <span class="rs-old no-i18n">' + rsCurTxt(sid, m.key) + '</span> → <b class="no-i18n">' + rsScoreTxt(rp) + '</b> <span class="no-i18n">' + escapeHtml(t[1]) + '</span></span>' +
+        '<span class="rs-match"><span class="no-i18n">' + escapeHtml(t[0]) + '</span> <span class="rs-old no-i18n">' + rsCurTxt(sid, m.key) + '</span> → <b class="no-i18n">' + rsScoreTxt(rp) + '</b> <span class="no-i18n">' + escapeHtml(t[1]) + '</span>' + (rsIsKo(m.key) && !rsGames(rp) ? noGTxt : '') + '</span>' +
         '<span class="rs-why no-i18n">“' + escapeHtml(rp.rp) + '”</span>' +
         '<span class="rs-by muted no-i18n">' + escapeHtml(String(rp.by || '?')) + (rp.ts ? ' · ' + rsWhen(rp.ts) : '') + '</span>' +
         '<span class="rs-acts">' + (rsCanReview(sid) ? '<button type="button" class="ghost rs-ok" data-rs-rok data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(m.key) + '">✅ ' + rsL('Áp dụng', 'Apply') + '</button>' +
           '<button type="button" class="ghost rs-rej" data-rs-rno data-rs-sid="' + escapeHtml(sid) + '" data-rs-key="' + escapeHtml(m.key) + '">✖ ' + rsL('Bỏ qua', 'Dismiss') + '</button>' : '') + go + '</span></div>' });
       if(!sub) return;
+      var noG = rsIsKo(m.key) && !rsGames(sub) ? noGTxt : '';
       items.push({ ts: +sub.ts || 0, live: !!started[m.round], html: '<div class="rs-item">' + where +
-        '<span class="rs-match"><span class="no-i18n">' + escapeHtml(t[0]) + '</span> <b class="no-i18n">' + rsScoreTxt(sub) + '</b> <span class="no-i18n">' + escapeHtml(t[1]) + '</span></span>' +
+        '<span class="rs-match"><span class="no-i18n">' + escapeHtml(t[0]) + '</span> <b class="no-i18n">' + rsScoreTxt(sub) + '</b> <span class="no-i18n">' + escapeHtml(t[1]) + '</span>' + noG + '</span>' +
         '<span class="rs-by muted no-i18n">' + escapeHtml(String(sub.by || '?')) + (sub.ts ? ' · ' + rsWhen(sub.ts) : '') + '</span>' +
         '<span class="rs-acts">' + rsReviewBtns(sid, m.key) + go + '</span></div>' });
     });

@@ -41,6 +41,14 @@ function escapeHtml(v){
     function pesGoals(v){ v = +v; return v > 0 ? v : 0; }
     function pesOutcome(gf, ga){ gf = +gf; ga = +ga; return gf < 0 ? 'L' : ga < 0 ? 'W' : gf > ga ? 'W' : gf < ga ? 'L' : 'D'; }
     function pesPts(gf, ga, win){ var o = pesOutcome(gf, ga); return o === 'W' ? (win == null ? 3 : win) : o === 'D' ? 1 : 0; }
+    // Saves a typed score. Same score as the stored result → keep that object as it is (KO per-game
+    // .games, entry time .at/.by, approved submission .sb/.st), else a fresh { hg, ag }.
+    function pesSetResult(s, key, hg, ag){
+      var old = s.results[key];
+      if(old && typeof old === 'object' && !old.bye && old.hg !== '' && old.ag !== '' && old.hg != null && old.ag != null &&
+        +old.hg === +hg && +old.ag === +ag) return old;
+      return (s.results[key] = { hg: hg, ag: ag });
+    }
 
     // Helper function to calculate max team name width
     function getMaxTeamNameWidth(teamNames) {

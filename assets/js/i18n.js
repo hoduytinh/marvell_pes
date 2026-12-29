@@ -815,6 +815,7 @@
     'Select from Team List': 'Chọn từ danh sách đội',
     'Select from Team Logo List': 'Chọn từ danh sách logo đội',
     'Reset to Default Logo': 'Đặt lại logo mặc định',
+    "Reset to the team's default logo (Team List)": 'Đặt lại logo mặc định của đội (theo danh sách đội)',
     'Team Logo List is empty. Add logos to Logo List first.': 'Danh sách logo đội đang trống. Hãy thêm logo vào danh sách trước.',
     'Click to rename': 'Bấm để đổi tên',
     'Enter team name...': 'Nhập tên đội...',

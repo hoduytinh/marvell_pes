@@ -631,6 +631,8 @@
           function showLogo() { logoPreview.src = autoLogos[i] || s.teamLogos[i] || DEFAULT_TEAM_LOGO; }
           // Manual pick/upload/reset: wins over the auto-filled logo.
           function setLogo(v) { s.teamLogos[i] = v; delete autoLogos[i]; showLogo(); }
+          // Default of this team = its logo in the Team Master List, else the generic default.
+          function listLogo() { return teamLogoOf(input.value) || DEFAULT_TEAM_LOGO; }
           showLogo();
           // Picking/typing a team from the Team Master List -> use its default logo.
           input.addEventListener('input', function() {
@@ -664,7 +666,7 @@
           logoListBtn.title = 'Select from Team Logo List';
           logoListBtn.addEventListener('click', function() {
             openTeamLogoPicker('Select Team Logo', function(data, name) {
-              setLogo(data);
+              setLogo(name ? data : listLogo());
               if(name) toast('Selected logo "' + name + '" for ' + (s.teams[i] || ('Team ' + (i + 1))));
               else { saveAll(); toast('Reset logo to default for ' + (s.teams[i] || ('Team ' + (i + 1)))); }
             });
@@ -675,9 +677,9 @@
           resetLogoBtn.textContent = '🔄';
           resetLogoBtn.className = 'ghost small';
           resetLogoBtn.style.cssText = 'padding: 2px 6px; min-width: 24px; margin-left: 4px;';
-          resetLogoBtn.title = 'Reset to Default Logo';
+          resetLogoBtn.title = 'Reset to the team\'s default logo (Team List)';
           resetLogoBtn.addEventListener('click', function() {
-            setLogo(DEFAULT_TEAM_LOGO);
+            setLogo(listLogo());
             toast('Reset logo to default for ' + (s.teams[i] || ('Team ' + (i + 1))));
           });
           

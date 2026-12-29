@@ -584,7 +584,7 @@ function renderCupBracket(s, customHost){
               }
             }
             
-            s.results[key] = { hg: hgVal, ag: agVal };
+            pesSetResult(s, key, hgVal, agVal);
             
             // Only clear results in subsequent rounds that depend on this match
             // Don't clear parallel rounds (like Final when updating 3rd place)

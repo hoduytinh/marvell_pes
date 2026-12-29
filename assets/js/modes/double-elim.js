@@ -789,7 +789,7 @@ function renderDoubleEliminationBracket(s){
             }
             
             if(hg === '' || ag === '') { delete s.results[key]; }
-            else { s.results[key] = { hg: parseInt(hg, 10), ag: parseInt(ag, 10) }; }
+            else { pesSetResult(s, key, parseInt(hg, 10), parseInt(ag, 10)); }
             saveAll();
             
             // Re-render bracket and standings when result changes winner or is new
@@ -1201,7 +1201,7 @@ function saveDoubleEliminationScore(key, hg, ag) {
   ag = parseInt(ag);
   
   if(!isNaN(hg) && !isNaN(ag)) {
-    s.results[key] = {hg: hg, ag: ag};
+    pesSetResult(s, key, hg, ag);
   } else {
     delete s.results[key];
   }

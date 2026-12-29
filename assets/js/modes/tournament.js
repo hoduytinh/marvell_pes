@@ -1212,7 +1212,7 @@
         if(hg == null || ag == null) {
           delete s.results[key];
         } else {
-          s.results[key] = {hg: hg, ag: ag};
+          pesSetResult(s, key, hg, ag);
         }
         
         saveAll();
@@ -1340,7 +1340,7 @@
           if(hg == null || ag == null) {
             delete s.results[key];
           } else {
-            s.results[key] = {hg: hg, ag: ag};
+            pesSetResult(s, key, hg, ag);
             
             // Advance winner to next round (if not a tie)
             if(hg !== ag && roundIdx + 1 < s.knockoutBracket.rounds.length) {
@@ -1841,7 +1841,7 @@
               if(hg == null || ag == null) {
                 delete s.results[key];
               } else {
-                s.results[key] = {hg: hg, ag: ag};
+                pesSetResult(s, key, hg, ag);
               }
               
               // Determine new winner and loser

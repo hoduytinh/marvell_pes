@@ -545,7 +545,7 @@ el.innerHTML = `
           if(hg==null||ag==null){
             delete s.results[key];
           } else {
-            s.results[key]={hg:hg,ag:ag};
+            pesSetResult(s,key,hg,ag);
           }
           saveAll();
           renderStandings();

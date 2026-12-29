@@ -399,7 +399,7 @@ function buildChessSwissRoundDiv(s, roundIdx, filters){
         } else {
           var hg = clamp(parseInt(hv,10)||0,PES_NP,99);
           var ag = clamp(parseInt(av,10)||0,PES_NP,99);
-          s.results[key] = { hg: hg, ag: ag };
+          pesSetResult(s, key, hg, ag);
         }
         // Clear all subsequent rounds (pairings depend on this result)
         if(cs.rounds.length > roundIdx + 1){

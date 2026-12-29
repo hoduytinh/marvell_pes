@@ -566,7 +566,7 @@ function renderSwissBracket(s) {
           var oldResult = s.results[key];
           var isResultChange = oldResult && (oldResult.hg !== parseInt(hg, 10) || oldResult.ag !== parseInt(ag, 10));
           
-          s.results[key] = { hg: parseInt(hg, 10), ag: parseInt(ag, 10) };
+          pesSetResult(s, key, parseInt(hg, 10), parseInt(ag, 10));
           
           // If this is a pre-playoff match, advance winner to first Swiss round
           if(round.isPrePlayoff && roundIdx + 1 < swiss.rounds.length) {
@@ -975,7 +975,7 @@ function renderSwissPlayoffBracket(s, playoffBracket, container) {
         if(hg === '' && ag === '') {
           delete s.results[key];
         } else if(hg !== '' && ag !== '') {
-          s.results[key] = { hg: parseInt(hg, 10), ag: parseInt(ag, 10) };
+          pesSetResult(s, key, parseInt(hg, 10), parseInt(ag, 10));
           
           // Advance winner and loser to next rounds
           var hgVal = parseInt(hg, 10);
