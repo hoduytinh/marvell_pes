@@ -12,7 +12,7 @@
   var BEAT = 30000, ALIVE = 90000, STALE = 10 * 60000, IDLE = 30 * 60000;
   var sys = String((typeof PES_SYSTEM_ID !== 'undefined' && PES_SYSTEM_ID) || 'default').replace(/[.#$\[\]\/]/g, '_');
   var base = FB + '/stats/' + encodeURIComponent(sys);
-  var id, visits = null, online = null, offset = 0, dead = false, peopleOff = false;
+  var id, visits = null, online = null, tabs = null, offset = 0, dead = false, peopleOff = false;
   try { id = sessionStorage.getItem('pesVisitorId'); } catch(e){}
   if(!id || !/^[a-z0-9]{6,32}$/.test(id)){
     id = (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 20);
@@ -51,21 +51,28 @@
     if(dead || (online == null && visits == null)){ el.hidden = true; return; }
     var fmt = function(n){ return Number(n || 0).toLocaleString('vi-VN'); };
     el.innerHTML = '<span class="vs-dot"></span>' + fmt(Math.max(1, online || 0)) + ' · 👁️ ' + fmt(visits);
-    el.title = L('Đang xem: ', 'Online: ') + fmt(Math.max(1, online || 0)) + ' · ' + L('Lượt truy cập: ', 'Visits: ') + fmt(visits) +
+    el.title = L('Đang xem: ', 'Online: ') + fmt(Math.max(1, online || 0)) + (tabs != null && tabs !== online ? ' ' + L('người', 'people') + ' (' + fmt(Math.max(1, tabs)) + ' tab)' : '') +
+      ' · ' + L('Lượt truy cập: ', 'Visits: ') + fmt(visits) +
       (isAdmin() ? ' · ' + L('bấm để xem chi tiết', 'click for details') : '');
     el.classList.toggle('vs-click', isAdmin());
     el.hidden = false;
   }
 
+  // Online = distinct people (stats/people names seen within ALIVE); falls back to open tabs when
+  // the people rule is missing or nobody has picked a name yet.
   function countOnline(){
-    return req('/online', 'GET').then(function(map){
-      var now = Date.now() + offset, n = 0, pruned = 0;
+    var pp = peopleOff ? Promise.resolve(null)
+      : req('/people', 'GET', undefined, false, true).catch(function(e){ if(e.rules) peopleOff = true; return null; });
+    return Promise.all([req('/online', 'GET'), pp]).then(function(r){
+      var map = r[0], now = Date.now() + offset, n = 0, pruned = 0, named = 0;
       Object.keys(map || {}).forEach(function(k){
         var t = +map[k];
         if(t > now - ALIVE) n++;
         else if(t < now - STALE && pruned < 5){ pruned++; req('/online/' + encodeURIComponent(k), 'DELETE').catch(function(){}); }
       });
-      online = n;
+      Object.keys(r[1] || {}).forEach(function(k){ var p = r[1][k]; if(p && +p.t > now - ALIVE) named++; });
+      tabs = n;
+      online = r[1] && named ? Math.min(named, Math.max(n, 1)) : n;
     });
   }
   // Returns true when this view starts a new visit; records the activity either way.
