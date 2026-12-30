@@ -151,6 +151,13 @@ function crKoFinishes(matches, prefix, br){
   var main = ms.filter(function(x){ return x.r !== third; });
   if(!main.length) return null;
   var finalR = Math.max.apply(null, main.map(function(x){ return x.r; }));
+  // The real final is the bracket's last (non-3rd-place) round: later rounds whose teams are not known
+  // yet are missing from `matches`, which made a decided first-round match look like the final.
+  if(br && Array.isArray(br.rounds) && br.rounds.length){
+    var lastR = br.rounds.length - 1;
+    if(lastR === third) lastR--;
+    if(lastR > finalR) return null;
+  }
   var fin = main.filter(function(x){ return x.r === finalR; })[0];
   if(crWinner(fin.m) == null) return null;
   var depth = {}, out = {};

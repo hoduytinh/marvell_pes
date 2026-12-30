@@ -4,6 +4,7 @@
 // every round in progress (≥1 score, a Slack thread link or match day reached, not finished) of the open seasons, listing the matches still
 // to play. Level Normal / High / Urgent = days late versus the round's match day (editable).
 // - ON / OFF per season: season.autoRemind = {on} (arRemOn; no per-season value yet → the old global state.autoRemind.on).
+//   Own rule per season: season.autoRemind.cfg = {n, h, u, md} (arSeasonCfg; absent = the global levels / "Không thi đấu").
 // - Settings: state.autoRemind = {time 'HH:MM' (Vietnam time), lv {n,h,u} days, hook, lang, last};
 //   per round: season.remind[roundLabel] = {date 'YYYY-MM-DD' (Vietnam), thread (Slack thread link → reply in it),
 //   max 'YYYY-MM-DD' (last day to play, manual)}. Entering a thread link pre-fills an empty match day with today.
@@ -38,6 +39,8 @@ var arEdit = {};
 var arHookEdit = null;
 // Settings draft while ✏️ editing {time, lang, n, h, u, md} (strings; null = locked).
 var arSetEdit = null;
+// Per-season rule drafts {sid: {own, n, h, u, md}} (strings) while editing.
+var arSEdit = {};
 // Forfeit submissions already tried this session ('sid|key|max') → not re-sent.
 var arFfSkip = {};
 // Forfeit submissions in flight (promise) → the daily post waits so it can list them as "Không thi đấu".
@@ -61,6 +64,14 @@ function arCfg(){
 function arRemOn(s){
   var c = s && s.autoRemind;
   return c && typeof c.on === 'boolean' ? c.on : arCfg().on;
+}
+// Levels {n,h,u} + "Không thi đấu" days of a season: its own rule (season.autoRemind.cfg) or the global settings.
+function arSeasonCfg(s, cfg){
+  cfg = cfg || arCfg();
+  var c = s && s.autoRemind && s.autoRemind.cfg;
+  if(!c || typeof c !== 'object') return { own: false, lv: cfg.lv, md: cfg.md };
+  return { own: true, lv: { n: arNum(c.n, cfg.lv.n), h: arNum(c.h, cfg.lv.h), u: arNum(c.u, cfg.lv.u) },
+    md: c.md == null || c.md === '' ? null : arNum(c.md, null) };
 }
 function arAnyRemOn(){
   return (typeof amSeasonIds === 'function' ? amSeasonIds() : []).some(function(id){ return arRemOn(state.seasons[id]); });
@@ -176,8 +187,8 @@ function arAddMin(t, n){
   var p = String(t).split(':'), m = +p[0] * 60 + +p[1] + n;
   return m >= 1440 ? '24:00' : (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + m % 60;
 }
-// Default max day of a round = match day + "Không thi đấu" days ('' when either is missing).
-function arAutoMax(date){ var md = arCfg().md; return date && md != null ? arAddDays(date, md) : ''; }
+// Default max day of a round = match day + "Không thi đấu" days of season s (own rule or global; '' when either is missing).
+function arAutoMax(date, s){ var md = s ? arSeasonCfg(s).md : arCfg().md; return date && md != null ? arAddDays(date, md) : ''; }
 
 // Match day / Slack thread of a round (season.remind, set here) for the round pickers / headers of the season.
 // on = the round is current even without a score yet: a Slack thread link is set or the match day is reached.
@@ -212,7 +223,7 @@ function arRounds(sid){
   var s = state.seasons[sid], ms;
   if(!s) return [];
   try { ms = collectSeasonMatches(s).filter(function(m){ return m.rest == null; }); } catch(e){ return []; }
-  var cfg = arCfg(), today = arToday(), set = s.remind || {}, order = [], by = {};
+  var cfg = arCfg(), scfg = arSeasonCfg(s, cfg), today = arToday(), set = s.remind || {}, order = [], by = {};
   ms.forEach(function(m){
     var g = String(m.round);
     if(!by[g]){ by[g] = []; order.push(g); }
@@ -222,9 +233,9 @@ function arRounds(sid){
     var list = by[g], r = set[g] || {};
     var tagged = list.filter(function(m){ return arTagged(sid, m); });
     var done = list.filter(function(m){ return m.res || tagged.indexOf(m) >= 0; }).length;
-    var date = arIsDate(r.date), maxSet = arIsDate(r.max), max = maxSet || arAutoMax(date);
-    var delay = date ? arDays(date, today) : null;
-    var lv = delay == null ? null : delay >= cfg.lv.u ? 'urgent' : delay >= cfg.lv.h ? 'high' : delay >= cfg.lv.n ? 'normal' : null;
+    var date = arIsDate(r.date), maxSet = arIsDate(r.max), max = maxSet || arAutoMax(date, s);
+    var delay = date ? arDays(date, today) : null, L = scfg.lv;
+    var lv = delay == null ? null : delay >= L.u ? 'urgent' : delay >= L.h ? 'high' : delay >= L.n ? 'normal' : null;
     var ts = arThreadTs(r.thread), pending = list.filter(function(m){ return !m.res && tagged.indexOf(m) < 0; });
     // Current round: ≥1 score OR a Slack thread link OR match day reached (pesRoundMd), and not finished.
     // overdue: past the max day → np = its unplayed matches that can take -1 : -1 (no knock-out).
@@ -622,18 +633,20 @@ function arSeasonHtml(sid){
     np += x.tagged.length + (x.overdue ? x.np.length : 0);
     if(arEdit[sid + '|' + x.round]) editing = true;
   });
-  var open = editing || arIsOpen(sid);
+  var open = editing || !!arSEdit[sid] || arIsOpen(sid), own = arSeasonCfg(s).own;
   var pill = function(cls, t){ return ' <span class="ar-lv ar-lv-' + cls + '">' + t + '</span>'; };
   // Auto post planned days (📮 Post Round) of rounds without a match day yet.
   var plan = typeof apPlanMap === 'function' ? apPlanMap(sid) : {}, on = arRemOn(s);
   return '<details class="ar-season" data-ar-fold="' + escapeHtml(sid) + '"' + (open ? ' open' : '') + '><summary class="ar-sname">🏆 ' + escapeHtml(s.name || sid) +
     ' <small class="muted">' + rows.length + arL(' vòng chưa xong', ' unfinished round(s)') + '</small>' +
     (on ? pill('normal', '🟢 Auto') : ' <span class="ar-lv ar-lv-off">🔴 Auto OFF</span>') +
+    (own ? ' <span class="ar-lv ar-lv-off">⚙️ ' + arL('Quy tắc riêng', 'Own rule') + '</span>' : '') +
     (live ? pill('normal', '⏳ ' + live + arL(' đang đá', ' in progress')) : '') +
     (due ? pill('high', '🔔 ' + due + arL(' cần nhắc', ' to remind')) : '') +
     (np ? pill('np', '⛔ ' + np) : '') + '</summary>' +
     '<div class="ar-grid"><button type="button" class="ar-toggle ap-toggle' + (on ? ' on' : '') + '" data-ar-stoggle data-ar-sid="' + escapeHtml(sid) + '">' +
       (on ? '🟢 ' + arL('Nhắc tự động hằng ngày: BẬT', 'Daily reminders: ON') : '🔴 ' + arL('Nhắc tự động hằng ngày: TẮT', 'Daily reminders: OFF')) + '</button></div>' +
+    arSeasonSetHtml(sid) +
     '<div class="ar-scroll"><table class="ar-table"><thead><tr><th>' + arL('Vòng', 'Round') + '</th><th>' + arL('Đã đá', 'Played') + '</th><th>' +
     arL('Ngày thi đấu (giờ VN)', 'Match day (Vietnam)') + '</th><th>' + arL('Ngày tối đa', 'Max day') + '</th><th>' + arL('Link thread Slack', 'Slack thread link') + '</th><th>' + arL('Mức nhắc', 'Level') + '</th><th></th></tr></thead><tbody>' +
     rows.map(function(x){
@@ -660,6 +673,75 @@ function arSeasonHtml(sid){
             '<button type="button" class="ghost" data-ar-send1' + a + (x.hook && x.ts && (x.pending.length || x.tagged.length) ? '' : ' disabled') +
               (x.ts ? tip('Gửi nhắc vòng này ngay', 'Send this round\'s reminder now') : tip('Chưa có link thread → không post', 'No thread link → nothing is posted')) + '>📣</button>') + '</td></tr>';
     }).join('') + '</tbody></table></div></details>';
+}
+
+// Own rule of a season: unticked = greyed inputs showing the global levels / "Không thi đấu";
+// ticking (or ✏️) opens a draft, 💾 saves season.autoRemind.cfg (unticked + 💾 = back to the global settings).
+function arSeasonSetHtml(sid){
+  var s = state.seasons[sid], cfg = arCfg(), sc = arSeasonCfg(s, cfg), ed = arSEdit[sid], own = ed ? ed.own : sc.own;
+  var a = ' data-ar-sid="' + escapeHtml(sid) + '"', live = ed && ed.own;
+  var val = function(k){
+    if(live) return ed[k];
+    var c = own ? sc : cfg;
+    return k === 'md' ? (c.md == null ? '' : c.md + '') : c.lv[k] + '';
+  };
+  var num = function(k, lbl, cls, cmp){
+    return '<label><span class="ar-lv ar-lv-' + cls + '">' + lbl + '</span> ' + cmp + ' <input type="number" min="0" max="365" class="ar-num" data-ar-sf="' + k + '"' + a +
+      ' data-ar-key="s|' + escapeHtml(sid) + '|' + k + '"' + (live ? '' : ' disabled') + (k === 'md' ? ' placeholder="' + arL('tắt', 'off') + '"' : '') +
+      ' value="' + escapeHtml(val(k)) + '"> ' + arL('ngày', 'day(s)') + '</label>';
+  };
+  var late = arL('trễ ≥', 'late ≥');
+  return '<div class="ar-grid ar-setbox ar-sset' + (ed ? ' ar-editing' : '') + (own ? '' : ' ar-sset-off') + '">' +
+    '<label class="ar-sset-own"' + arTip('Bỏ tick = dùng chung cài đặt mức nhắc / Không thi đấu ở trên. Tick + điền số + 💾 = giải này chạy theo quy tắc riêng.',
+      'Unticked = uses the shared level / Not played settings above. Tick + fill in + 💾 = this season follows its own rule.') + '><input type="checkbox" data-ar-sown' + a +
+      (own ? ' checked' : '') + '> ⚙️ ' + arL('Quy tắc riêng cho giải này', 'Own rule for this season') + '</label>' +
+    num('n', 'Normal', 'normal', late) + num('h', 'High', 'high', late) + num('u', 'Urgent', 'urgent', late) +
+    num('md', '⛔ ' + arL('Không thi đấu', 'Not played'), 'np', arL('trễ >', 'late >')) +
+    '<span class="ar-setact">' + (ed
+      ? '<button type="button" class="primary" data-ar-sset-save' + a + arTip('Lưu quy tắc của giải', 'Save the season rule') + '>💾</button>' +
+        '<button type="button" class="ghost" data-ar-sset-cancel' + a + arTip('Huỷ thay đổi', 'Discard changes') + '>✕</button>'
+      : own ? '<button type="button" class="ghost" data-ar-sset-edit' + a + arTip('Sửa quy tắc riêng', 'Edit the own rule') + '>✏️</button>' : '') + '</span></div>';
+}
+
+// 💾 of a season rule draft: validates, lists old → new, confirms (+ rounds a new "Không thi đấu" makes overdue).
+function arSaveSeasonSet(sid){
+  var d = arSEdit[sid], s = state.seasons[sid];
+  if(!d || !s) return true;
+  var cfg = arCfg(), old = arSeasonCfg(s, cfg), today = arToday(), nw, ch = [], warn = [], hit = [];
+  if(d.own){
+    var bad = ['n', 'h', 'u', 'md'].filter(function(k){ var v = String(d[k]).trim(); return v !== '' && arNum(v, -1) < 0; });
+    if(bad.length || ['n', 'h', 'u'].some(function(k){ return String(d[k]).trim() === ''; })){
+      alert(arL('Số ngày phải là số nguyên từ 0 đến 365 (chỉ "Không thi đấu" được để trống = tắt).',
+        'Days must be whole numbers 0-365 (only "Not played" may be empty = off).'));
+      return false;
+    }
+    nw = { own: true, lv: { n: arNum(d.n, 0), h: arNum(d.h, 0), u: arNum(d.u, 0) }, md: String(d.md).trim() === '' ? null : arNum(d.md, 0) };
+    if(!(nw.lv.n <= nw.lv.h && nw.lv.h <= nw.lv.u)) warn.push(arL('Mức nhắc nên tăng dần: Normal ≤ High ≤ Urgent.', 'Levels should increase: Normal ≤ High ≤ Urgent.'));
+  } else nw = { own: false, lv: cfg.lv, md: cfg.md };
+  var mdTxt = function(v){ return v == null ? arL('tắt', 'off') : '> ' + v + arL(' ngày', ' day(s)'); };
+  var line = function(lbl, o, n){ if(o !== n) ch.push('• ' + lbl + ': ' + o + '  →  ' + n); };
+  var src = function(v){ return v ? arL('riêng', 'own') : arL('dùng chung', 'shared'); };
+  line(arL('Quy tắc', 'Rule'), src(old.own), src(nw.own));
+  [['n', 'Normal'], ['h', 'High'], ['u', 'Urgent']].forEach(function(p){ line(p[1] + ' ' + arL('trễ ≥', 'late ≥'), old.lv[p[0]] + '', nw.lv[p[0]] + ''); });
+  line('⛔ ' + arL('Không thi đấu', 'Not played'), mdTxt(old.md), mdTxt(nw.md));
+  if(!ch.length){ delete arSEdit[sid]; return true; }
+  if(nw.md != null && nw.md !== old.md && arRemOn(s)) arRounds(sid).forEach(function(x){
+    if(!x.maxSet && x.date && x.np.length && arAddDays(x.date, nw.md) < today && !(x.max && x.max < today))
+      hit.push('• ' + x.round + ' (' + x.np.length + ')');
+  });
+  if(hit.length) warn.push(arL('Các vòng sau đã qua ngày tối đa mới → trận chưa đá sẽ được gửi Không thi đấu (-1 : -1) lên chờ duyệt ngay:',
+    'These rounds are past the new max day → their unplayed matches will be submitted as Not played (-1 : -1) for approval right away:') + '\n' + hit.join('\n'));
+  if(!confirm(arL('Lưu quy tắc nhắc cho ', 'Save the reminder rule of ') + (s.name || sid) + '?\n\n' + ch.join('\n') +
+    (warn.length ? '\n\n⚠️ ' + warn.join('\n⚠️ ') : ''))) return false;
+  var ar = Object.assign({}, s.autoRemind);
+  if(nw.own) ar.cfg = { n: nw.lv.n, h: nw.lv.h, u: nw.lv.u, md: nw.md };
+  else delete ar.cfg;
+  s.autoRemind = ar;
+  saveAll();
+  if(hit.length) setTimeout(arForfeit, 300);
+  delete arSEdit[sid];
+  toast('💾 ' + arL('Đã lưu', 'Saved'));
+  return true;
 }
 
 // ⚙️ Setting tab: the Slack webhook shared by Remind / Post Round / PesNews.
@@ -789,11 +871,29 @@ function arClick(e){
     arRender();
     return;
   }
+  var so = t.closest('[data-ar-sown],[data-ar-sset-edit],[data-ar-sset-cancel],[data-ar-sset-save]');
+  if(so){
+    var osid = so.getAttribute('data-ar-sid'), os = state.seasons[osid];
+    if(!os) return;
+    if(so.hasAttribute('data-ar-sset-cancel')) delete arSEdit[osid];
+    else if(so.hasAttribute('data-ar-sset-save')){ if(!arSaveSeasonSet(osid)) return; }
+    else {
+      if(!arSEdit[osid]){
+        var oc = arSeasonCfg(os);
+        arSEdit[osid] = { own: oc.own, n: oc.lv.n + '', h: oc.lv.h + '', u: oc.lv.u + '', md: oc.md == null ? '' : oc.md + '' };
+      }
+      if(so.hasAttribute('data-ar-sown')) arSEdit[osid].own = so.checked;
+      else arSEdit[osid].own = true;
+    }
+    arRender();
+    return;
+  }
   var stg = t.closest('[data-ar-stoggle]');
   if(stg){
     var tsid = stg.getAttribute('data-ar-sid'), ss = state.seasons[tsid];
     if(!ss) return;
     var cf = arCfg(), on = !arRemOn(ss), due = arRounds(tsid).filter(function(r){ return r.hook && arDue(r); }).length, sn = ss.name || tsid;
+    cf = Object.assign({}, cf, { lv: arSeasonCfg(ss, cf).lv });
     if(!confirm(on
       ? arL('BẬT nhắc tự động hằng ngày cho ', 'Turn ON daily reminders for ') + sn + '?\n\n' +
         arL('Mỗi ngày sau ' + cf.time + ' (giờ VN), các vòng đang đá còn trận chưa đá sẽ được nhắc trên Slack:',
@@ -875,7 +975,7 @@ function arSaveRound(sid, rd, x){
   var date = arIsDate(d.date), maxIn = arIsDate(d.max), thread = String(d.thread || '').trim();
   if((d.date && !date) || (!d.maxAuto && d.max && !maxIn)){ alert(arL('Ngày không hợp lệ.', 'Invalid date.')); return false; }
   // maxSet = manual max day ('' = automatic: match day + "Không thi đấu" days).
-  var maxSet = d.maxAuto ? '' : maxIn, max = maxSet || arAutoMax(date);
+  var maxSet = d.maxAuto ? '' : maxIn, max = maxSet || arAutoMax(date, s);
   if(date && maxSet && maxSet < date){ alert(arL('Ngày tối đa phải từ ngày thi đấu trở đi.', 'Max day must be on or after the match day.')); return false; }
   var ts = thread ? arThreadTs(thread) : '';
   if(thread && !ts){ alert(arL('Link thread phải có dạng https://….slack.com/archives/C…/p…', 'Thread link must look like https://….slack.com/archives/C…/p…')); return false; }
@@ -926,6 +1026,9 @@ function arInput(e){
   if(t.hasAttribute('data-ar-del-in')){ arDelLink = t.value; return; }
   var sf = t.getAttribute('data-ar-f');
   if(sf){ if(arSetEdit) arSetEdit[sf] = t.value; return; }
+  var ssf = t.getAttribute('data-ar-sf');
+  if(ssf){ var sd = arSEdit[t.getAttribute('data-ar-sid')]; if(sd) sd[ssf] = t.value; return; }
+  if(t.hasAttribute('data-ar-sown')) return;
   var f = t.hasAttribute('data-ar-rdate') ? 'date' : t.hasAttribute('data-ar-rthread') ? 'thread' : t.hasAttribute('data-ar-rmax') ? 'max' : '';
   var d = f && arEdit[t.getAttribute('data-ar-sid') + '|' + t.getAttribute('data-ar-round')];
   if(!d) return;
@@ -937,7 +1040,7 @@ function arInput(e){
     if(q('data-ar-rdate')) q('data-ar-rdate').value = d.date;
   }
   if(d.maxAuto){
-    d.max = arAutoMax(arIsDate(d.date));
+    d.max = arAutoMax(arIsDate(d.date), state.seasons[t.getAttribute('data-ar-sid')]);
     if(f !== 'max' || !t.value) { var mi = q('data-ar-rmax'); if(mi && mi.value !== d.max) mi.value = d.max; }
   }
   if(q('data-ar-rmax')) q('data-ar-rmax').classList.toggle('ar-auto', !!d.maxAuto);
@@ -990,7 +1093,7 @@ function arSaveSettings(){
   if(!ch.length){ arSetEdit = null; return true; }
   // Rounds with an automatic max day that would already be past it.
   if(md != null && md !== cfg.md) (typeof amSeasonIds === 'function' ? amSeasonIds() : []).forEach(function(sid){
-    if(!arRemOn(state.seasons[sid])) return;
+    if(!arRemOn(state.seasons[sid]) || arSeasonCfg(state.seasons[sid], cfg).own) return;
     arRounds(sid).forEach(function(x){
       if(!x.maxSet && x.date && x.np.length && arAddDays(x.date, md) < today && !(x.max && x.max < today))
         hit.push('• ' + (x.s.name || sid) + ' · ' + x.round + ' (' + x.np.length + ')');
@@ -1019,6 +1122,7 @@ function openAutoRemind(){
   arTokEdit = null;
   arDelLink = '';
   arSetEdit = null;
+  arSEdit = {};
   if(typeof apReset === 'function') apReset();
   if(typeof aiReset === 'function') aiReset();
   document.querySelectorAll('dialog[open]').forEach(function(d){ try { d.close(); } catch(e){} });

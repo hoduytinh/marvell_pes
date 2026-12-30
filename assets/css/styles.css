@@ -1377,6 +1377,9 @@ button.ar-toggle.on{border-color:#22c55e;color:#22c55e;background:rgba(34,197,94
 .ar-grid.ar-setbox.ar-editing{background:rgba(250,204,21,.12);border-radius:8px;padding:4px 8px}
 .ar-grid .ar-setact{display:flex;gap:6px;margin-left:auto}
 .ar-grid .ar-setact button{padding:2px 8px;min-height:0}
+.ar-sset .ar-sset-own{font-weight:600;cursor:pointer}
+.ar-sset .ar-sset-own input{width:auto;margin:0 4px 0 0}
+.ar-sset.ar-sset-off label:not(.ar-sset-own){opacity:.45;filter:grayscale(1)}
 .ar-season{margin:10px 0;border:1px solid var(--border);border-radius:8px;padding:4px 8px}
 .ar-sname{font-weight:700;padding:4px 0;cursor:pointer;user-select:none}
 .ar-sname small{font-weight:400;margin-left:4px}

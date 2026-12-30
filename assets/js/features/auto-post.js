@@ -167,7 +167,7 @@ function apRoundTxt(rd, en){
     .replace(/Tranh hạng (ba|3)/i, 'Third place');
 }
 function apMsg(x, date){
-  var en = apLang('post') === 'en', t = x.s.teams || [], rk = apRanks(x.s), max = x.maxSet || arAutoMax(date);
+  var en = apLang('post') === 'en', t = x.s.teams || [], rk = apRanks(x.s), max = x.maxSet || arAutoMax(date, x.s);
   var title = '[' + (x.s.name || x.sid) + '] ' + apRoundTxt(x.round, en);
   var nm = function(i){ return String(t[i] == null ? '#' + (i + 1) : t[i]).trim().replace(/`/g, '\''); };
   var rs = function(i, m){ return rk[i] && !m.ko ? '#' + rk[i] : ''; };
