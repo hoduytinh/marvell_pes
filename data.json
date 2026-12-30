@@ -27422,6 +27422,14 @@
       },
       "repRej": {
         "knockout-0-7": 1
+      },
+      "autoRemind": {
+        "cfg": {
+          "n": 5,
+          "h": 9,
+          "u": 12,
+          "md": 14
+        }
       }
     },
     "su71gpri": {
