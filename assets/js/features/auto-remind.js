@@ -39,8 +39,8 @@ var arEdit = {};
 var arHookEdit = null;
 // Settings draft while ✏️ editing {time, lang, n, h, u, md} (strings; null = locked).
 var arSetEdit = null;
-// Per-season rule drafts {sid: {own, n, h, u, md}} (strings) while editing.
-var arSEdit = {};
+// Per-season rule drafts {sid: {own, n, h, u, md}} (strings) while editing; arSShow {sid: 1} = rule box shown.
+var arSEdit = {}, arSShow = {};
 // Forfeit submissions already tried this session ('sid|key|max') → not re-sent.
 var arFfSkip = {};
 // Forfeit submissions in flight (promise) → the daily post waits so it can list them as "Không thi đấu".
@@ -645,8 +645,12 @@ function arSeasonHtml(sid){
     (due ? pill('high', '🔔 ' + due + arL(' cần nhắc', ' to remind')) : '') +
     (np ? pill('np', '⛔ ' + np) : '') + '</summary>' +
     '<div class="ar-grid"><button type="button" class="ar-toggle ap-toggle' + (on ? ' on' : '') + '" data-ar-stoggle data-ar-sid="' + escapeHtml(sid) + '">' +
-      (on ? '🟢 ' + arL('Nhắc tự động hằng ngày: BẬT', 'Daily reminders: ON') : '🔴 ' + arL('Nhắc tự động hằng ngày: TẮT', 'Daily reminders: OFF')) + '</button></div>' +
-    arSeasonSetHtml(sid) +
+      (on ? '🟢 ' + arL('Nhắc tự động hằng ngày: BẬT', 'Daily reminders: ON') : '🔴 ' + arL('Nhắc tự động hằng ngày: TẮT', 'Daily reminders: OFF')) + '</button>' +
+      '<button type="button" class="ar-sset-btn' + (own ? ' on' : '') + (arSShow[sid] || arSEdit[sid] ? ' open' : '') + '" data-ar-sset-show data-ar-sid="' + escapeHtml(sid) + '"' +
+        arTip(own ? 'Giải này đang chạy theo quy tắc riêng — bấm để xem / sửa' : 'Chưa cài — đang dùng chung cài đặt ở trên. Bấm để cài quy tắc riêng',
+          own ? 'This season follows its own rule — click to view / edit' : 'Not set — uses the shared settings above. Click to set an own rule') +
+        '>⚙️ ' + arL('Quy tắc riêng', 'Own rule') + (arSShow[sid] || arSEdit[sid] ? ' ▴' : ' ▾') + '</button></div>' +
+    (arSShow[sid] || arSEdit[sid] ? arSeasonSetHtml(sid) : '') +
     '<div class="ar-scroll"><table class="ar-table"><thead><tr><th>' + arL('Vòng', 'Round') + '</th><th>' + arL('Đã đá', 'Played') + '</th><th>' +
     arL('Ngày thi đấu (giờ VN)', 'Match day (Vietnam)') + '</th><th>' + arL('Ngày tối đa', 'Max day') + '</th><th>' + arL('Link thread Slack', 'Slack thread link') + '</th><th>' + arL('Mức nhắc', 'Level') + '</th><th></th></tr></thead><tbody>' +
     rows.map(function(x){
@@ -868,6 +872,13 @@ function arClick(e){
       arSetEdit = { time: c0.time, lang: c0.lang, n: c0.lv.n + '', h: c0.lv.h + '', u: c0.lv.u + '', md: c0.md == null ? '' : c0.md + '' };
     } else if(sb.hasAttribute('data-ar-set-cancel')) arSetEdit = null;
     else if(!arSaveSettings()) return;
+    arRender();
+    return;
+  }
+  var ssh = t.closest('[data-ar-sset-show]');
+  if(ssh){
+    var hsid = ssh.getAttribute('data-ar-sid');
+    if(arSShow[hsid] || arSEdit[hsid]){ delete arSShow[hsid]; delete arSEdit[hsid]; } else arSShow[hsid] = 1;
     arRender();
     return;
   }
@@ -1123,6 +1134,7 @@ function openAutoRemind(){
   arDelLink = '';
   arSetEdit = null;
   arSEdit = {};
+  arSShow = {};
   if(typeof apReset === 'function') apReset();
   if(typeof aiReset === 'function') aiReset();
   document.querySelectorAll('dialog[open]').forEach(function(d){ try { d.close(); } catch(e){} });
