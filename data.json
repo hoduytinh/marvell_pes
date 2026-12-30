@@ -24268,6 +24268,24 @@
           ],
           "sb": "Thái - user",
           "st": 1798526213818
+        },
+        "knockout-0-3": {
+          "hg": 0,
+          "ag": 2,
+          "at": 1798615244831,
+          "by": "admin",
+          "games": [
+            {
+              "h": 0,
+              "a": 2
+            },
+            {
+              "h": 2,
+              "a": 3
+            }
+          ],
+          "sb": "Hoàng - user",
+          "st": 1798613666618
         }
       },
       "rounds": [
@@ -27049,10 +27067,7 @@
                 "fromRound": 0,
                 "matchId": 2
               },
-              "away": {
-                "fromRound": 0,
-                "matchId": 3
-              }
+              "away": 14
             },
             {
               "home": {
